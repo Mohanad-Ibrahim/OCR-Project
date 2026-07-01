@@ -1,0 +1,755 @@
+{
+  "columns": {
+    "test_name": 222.0,
+    "value": 763.5,
+    "reference_range": 997.5,
+    "unit": 1173.5
+  },
+  "tests": [
+    {
+      "test_name": "BLOODUREA",
+      "value": 24.6,
+      "reference_range": "14-50",
+      "unit": "mg/dL",
+      "ocr_confidence": 0.9908131510019302,
+      "bbox": [
+        197,
+        375,
+        1219,
+        406
+      ],
+      "raw_items": [
+        {
+          "text": "BLOODUREA",
+          "column": "test_name",
+          "box": [
+            197,
+            376,
+            339,
+            400
+          ],
+          "score": 0.9945539832115173
+        },
+        {
+          "text": "24.6",
+          "column": "value",
+          "box": [
+            686,
+            376,
+            739,
+            402
+          ],
+          "score": 0.9999752640724182
+        },
+        {
+          "text": "14-50",
+          "column": "reference_range",
+          "box": [
+            926,
+            378,
+            992,
+            404
+          ],
+          "score": 0.9999350309371948
+        },
+        {
+          "text": "mg/dl",
+          "column": "unit",
+          "box": [
+            1151,
+            375,
+            1219,
+            406
+          ],
+          "score": 0.9687883257865906
+        }
+      ]
+    },
+    {
+      "test_name": "BLOOD UREA NITROGEN",
+      "value": 11.5,
+      "reference_range": "5-20",
+      "unit": "mg/dL",
+      "ocr_confidence": 0.9828875064849854,
+      "bbox": [
+        197,
+        416,
+        1217,
+        447
+      ],
+      "raw_items": [
+        {
+          "text": "BLOOD UREA NITROGEN",
+          "column": "test_name",
+          "box": [
+            197,
+            419,
+            461,
+            442
+          ],
+          "score": 0.9432703256607056
+        },
+        {
+          "text": "11.50",
+          "column": "value",
+          "box": [
+            688,
+            418,
+            752,
+            443
+          ],
+          "score": 0.9997528791427612
+        },
+        {
+          "text": "5-20",
+          "column": "reference_range",
+          "box": [
+            914,
+            421,
+            977,
+            447
+          ],
+          "score": 0.9997445940971375
+        },
+        {
+          "text": "mg/dl",
+          "column": "unit",
+          "box": [
+            1151,
+            416,
+            1217,
+            447
+          ],
+          "score": 0.9887822270393372
+        }
+      ]
+    },
+    {
+      "test_name": "CREATININE",
+      "value": 1.18,
+      "reference_range": "0.5 - 1.5",
+      "unit": "mg/dL",
+      "ocr_confidence": 0.9959363490343094,
+      "bbox": [
+        197,
+        457,
+        1217,
+        488
+      ],
+      "raw_items": [
+        {
+          "text": "CREATININE",
+          "column": "test_name",
+          "box": [
+            197,
+            461,
+            329,
+            485
+          ],
+          "score": 0.9980305433273315
+        },
+        {
+          "text": "1.18",
+          "column": "value",
+          "box": [
+            688,
+            459,
+            739,
+            486
+          ],
+          "score": 0.9989781975746155
+        },
+        {
+          "text": "0.5 - 1.5",
+          "column": "reference_range",
+          "box": [
+            926,
+            462,
+            1018,
+            486
+          ],
+          "score": 0.9929275512695312
+        },
+        {
+          "text": "mg/dl",
+          "column": "unit",
+          "box": [
+            1152,
+            457,
+            1217,
+            488
+          ],
+          "score": 0.9938091039657593
+        }
+      ]
+    },
+    {
+      "test_name": "URIC ACID",
+      "value": 6.6,
+      "reference_range": "3.5 - 7.2",
+      "unit": "mg/dL",
+      "ocr_confidence": 0.9733216464519501,
+      "bbox": [
+        199,
+        498,
+        1217,
+        531
+      ],
+      "raw_items": [
+        {
+          "text": "URIC ACID",
+          "column": "test_name",
+          "box": [
+            199,
+            502,
+            315,
+            526
+          ],
+          "score": 0.9887521266937256
+        },
+        {
+          "text": "6.6",
+          "column": "value",
+          "box": [
+            688,
+            500,
+            727,
+            528
+          ],
+          "score": 0.9999200701713562
+        },
+        {
+          "text": "3.5 - 7.2",
+          "column": "reference_range",
+          "box": [
+            924,
+            502,
+            1020,
+            531
+          ],
+          "score": 0.9266753792762756
+        },
+        {
+          "text": "mg/dl",
+          "column": "unit",
+          "box": [
+            1152,
+            498,
+            1217,
+            531
+          ],
+          "score": 0.9779390096664429
+        }
+      ]
+    },
+    {
+      "test_name": "TOTALPROTEIN",
+      "value": 6.99,
+      "reference_range": "6 - 8",
+      "unit": "g/dL",
+      "ocr_confidence": 0.9517929255962372,
+      "bbox": [
+        197,
+        541,
+        1198,
+        572
+      ],
+      "raw_items": [
+        {
+          "text": "TOTALPROTEIN",
+          "column": "test_name",
+          "box": [
+            197,
+            543,
+            369,
+            567
+          ],
+          "score": 0.9915100932121277
+        },
+        {
+          "text": "6.99",
+          "column": "value",
+          "box": [
+            688,
+            541,
+            739,
+            569
+          ],
+          "score": 0.9999299645423889
+        },
+        {
+          "text": "6 to 8",
+          "column": "reference_range",
+          "box": [
+            926,
+            545,
+            992,
+            571
+          ],
+          "score": 0.9475483298301697
+        },
+        {
+          "text": "g/di",
+          "column": "unit",
+          "box": [
+            1152,
+            541,
+            1198,
+            572
+          ],
+          "score": 0.8681833148002625
+        }
+      ]
+    },
+    {
+      "test_name": "ALBUMIN",
+      "value": 3.82,
+      "reference_range": "3.5 - 5.0",
+      "unit": "g/dL",
+      "ocr_confidence": 0.9915329962968826,
+      "bbox": [
+        196,
+        583,
+        1198,
+        614
+      ],
+      "raw_items": [
+        {
+          "text": "ALBUMIN",
+          "column": "test_name",
+          "box": [
+            196,
+            584,
+            301,
+            608
+          ],
+          "score": 0.9988325238227844
+        },
+        {
+          "text": "3.82",
+          "column": "value",
+          "box": [
+            688,
+            584,
+            739,
+            610
+          ],
+          "score": 0.9994271397590637
+        },
+        {
+          "text": "3.5 to 5.0",
+          "column": "reference_range",
+          "box": [
+            928,
+            586,
+            1030,
+            610
+          ],
+          "score": 0.9940156936645508
+        },
+        {
+          "text": "g/dl",
+          "column": "unit",
+          "box": [
+            1152,
+            583,
+            1198,
+            614
+          ],
+          "score": 0.9738566279411316
+        }
+      ]
+    },
+    {
+      "test_name": "GLOBULIN",
+      "value": 3.17,
+      "reference_range": "2.5 - 4.0",
+      "unit": "g/dL",
+      "ocr_confidence": 0.9896869659423828,
+      "bbox": [
+        199,
+        624,
+        1198,
+        655
+      ],
+      "raw_items": [
+        {
+          "text": "GLOBULIN",
+          "column": "test_name",
+          "box": [
+            199,
+            629,
+            308,
+            648
+          ],
+          "score": 0.996077299118042
+        },
+        {
+          "text": "3.17",
+          "column": "value",
+          "box": [
+            688,
+            626,
+            739,
+            651
+          ],
+          "score": 0.9992918968200684
+        },
+        {
+          "text": "2.5 to 4.0",
+          "column": "reference_range",
+          "box": [
+            926,
+            629,
+            1030,
+            653
+          ],
+          "score": 0.981845498085022
+        },
+        {
+          "text": "g/di",
+          "column": "unit",
+          "box": [
+            1152,
+            624,
+            1198,
+            655
+          ],
+          "score": 0.9815331697463989
+        }
+      ]
+    },
+    {
+      "test_name": "A/GRATIO",
+      "value": 1.21,
+      "reference_range": null,
+      "unit": null,
+      "ocr_confidence": 0.9978654980659485,
+      "bbox": [
+        197,
+        665,
+        739,
+        693
+      ],
+      "raw_items": [
+        {
+          "text": "A/GRATIO",
+          "column": "test_name",
+          "box": [
+            197,
+            669,
+            313,
+            693
+          ],
+          "score": 0.9973042011260986
+        },
+        {
+          "text": "1.21",
+          "column": "value",
+          "box": [
+            688,
+            665,
+            739,
+            691
+          ],
+          "score": 0.9984267950057983
+        }
+      ]
+    },
+    {
+      "test_name": "CALCIUM",
+      "value": 9.5,
+      "reference_range": "8.4-10.5",
+      "unit": "mg/dL",
+      "ocr_confidence": 0.9933256506919861,
+      "bbox": [
+        199,
+        705,
+        1219,
+        736
+      ],
+      "raw_items": [
+        {
+          "text": "CALCIUM",
+          "column": "test_name",
+          "box": [
+            199,
+            708,
+            301,
+            732
+          ],
+          "score": 0.9956324696540833
+        },
+        {
+          "text": "9.5",
+          "column": "value",
+          "box": [
+            686,
+            706,
+            727,
+            734
+          ],
+          "score": 0.9980704188346863
+        },
+        {
+          "text": "8.4-10.5",
+          "column": "reference_range",
+          "box": [
+            928,
+            710,
+            1020,
+            734
+          ],
+          "score": 0.9995348453521729
+        },
+        {
+          "text": "mg/dl",
+          "column": "unit",
+          "box": [
+            1151,
+            705,
+            1219,
+            736
+          ],
+          "score": 0.980064868927002
+        }
+      ]
+    },
+    {
+      "test_name": "INORGANICPHOSPHORUS",
+      "value": 4.12,
+      "reference_range": "2.5-5.0",
+      "unit": "mg/dL",
+      "ocr_confidence": 0.9954157769680023,
+      "bbox": [
+        199,
+        746,
+        1217,
+        779
+      ],
+      "raw_items": [
+        {
+          "text": "INORGANICPHOSPHORUS",
+          "column": "test_name",
+          "box": [
+            199,
+            749,
+            478,
+            772
+          ],
+          "score": 0.9950324892997742
+        },
+        {
+          "text": "4.12",
+          "column": "value",
+          "box": [
+            688,
+            748,
+            740,
+            773
+          ],
+          "score": 0.9993998408317566
+        },
+        {
+          "text": "2.5-5.0",
+          "column": "reference_range",
+          "box": [
+            926,
+            749,
+            1004,
+            775
+          ],
+          "score": 0.9961386919021606
+        },
+        {
+          "text": "mg/dl",
+          "column": "unit",
+          "box": [
+            1152,
+            746,
+            1217,
+            779
+          ],
+          "score": 0.9910920858383179
+        }
+      ]
+    },
+    {
+      "test_name": "SERUMSODIUM",
+      "value": 140.1,
+      "reference_range": "135-150",
+      "unit": "mEq/L",
+      "ocr_confidence": 0.9840404838323593,
+      "bbox": [
+        199,
+        787,
+        1220,
+        819
+      ],
+      "raw_items": [
+        {
+          "text": "SERUMSODIUM",
+          "column": "test_name",
+          "box": [
+            199,
+            791,
+            376,
+            815
+          ],
+          "score": 0.9930261969566345
+        },
+        {
+          "text": "140.1",
+          "column": "value",
+          "box": [
+            687,
+            787,
+            753,
+            819
+          ],
+          "score": 0.9964101910591125
+        },
+        {
+          "text": "135to150",
+          "column": "reference_range",
+          "box": [
+            928,
+            789,
+            1043,
+            818
+          ],
+          "score": 0.9845094680786133
+        },
+        {
+          "text": "mEq/l",
+          "column": "unit",
+          "box": [
+            1152,
+            787,
+            1220,
+            818
+          ],
+          "score": 0.9622160792350769
+        }
+      ]
+    },
+    {
+      "test_name": "SERUMPOTASSIUM",
+      "value": 3.9,
+      "reference_range": "3.5-5.5",
+      "unit": "mEq/L",
+      "ocr_confidence": 0.9669598937034607,
+      "bbox": [
+        199,
+        830,
+        1220,
+        861
+      ],
+      "raw_items": [
+        {
+          "text": "SERUMPOTASSIUM",
+          "column": "test_name",
+          "box": [
+            199,
+            834,
+            414,
+            856
+          ],
+          "score": 0.9936294555664062
+        },
+        {
+          "text": "3.90",
+          "column": "value",
+          "box": [
+            689,
+            832,
+            740,
+            858
+          ],
+          "score": 0.9817732572555542
+        },
+        {
+          "text": "3.5to5.5",
+          "column": "reference_range",
+          "box": [
+            926,
+            835,
+            1030,
+            859
+          ],
+          "score": 0.988966703414917
+        },
+        {
+          "text": "mEq/l",
+          "column": "unit",
+          "box": [
+            1152,
+            830,
+            1220,
+            861
+          ],
+          "score": 0.9034701585769653
+        }
+      ]
+    },
+    {
+      "test_name": "SERUMCHLORIDE",
+      "value": 101.8,
+      "reference_range": "96-108",
+      "unit": "mEq/L",
+      "ocr_confidence": 0.9777513444423676,
+      "bbox": [
+        197,
+        873,
+        1217,
+        901
+      ],
+      "raw_items": [
+        {
+          "text": "SERUMCHLORIDE",
+          "column": "test_name",
+          "box": [
+            197,
+            873,
+            395,
+            899
+          ],
+          "score": 0.9933253526687622
+        },
+        {
+          "text": "101.8",
+          "column": "value",
+          "box": [
+            689,
+            875,
+            752,
+            899
+          ],
+          "score": 0.9982880353927612
+        },
+        {
+          "text": "96to108",
+          "column": "reference_range",
+          "box": [
+            928,
+            877,
+            1030,
+            901
+          ],
+          "score": 0.9849672317504883
+        },
+        {
+          "text": "mEq/l",
+          "column": "unit",
+          "box": [
+            1154,
+            873,
+            1217,
+            899
+          ],
+          "score": 0.9344247579574585
+        }
+      ]
+    }
+  ]
+}
