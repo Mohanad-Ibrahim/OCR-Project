@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "document_id": "cbc_03",
+  "source_filename": "inputs/cbc_03.png",
+  "pages": [
+    {
+      "page_number": 1,
+      "section_headings": [
+        {"text": "CBP (COMPLETE BLOODPICTURE) *", "reviewer_notes": "Document title as visible in the scan."},
+        {"text": "DIFFERENTIAL COUNT", "reviewer_notes": "Section heading, not a result row."}
+      ],
+      "table_sections": [
+        {
+          "section_id": "cbp_main_visible",
+          "title": "CBP (COMPLETE BLOODPICTURE)",
+          "rows": [
+            {"row_id": "cbc_03_r001", "row_type": "result", "test_name_raw": "HAEMOGLOBIN", "test_name_canonical": "Hemoglobin", "aliases": ["Haemoglobin", "Hemoglobin", "HGB", "Hb"], "result_value_raw": "11.6", "result_value_numeric": 11.6, "reference_range_raw": "13-18", "reference_low": 13.0, "reference_high": 18.0, "unit_raw": "g%", "unit_canonical": "g/dL", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": "Unit appears as g%."},
+            {"row_id": "cbc_03_r002", "row_type": "result", "test_name_raw": "RBCCOUNT", "test_name_canonical": "Red Blood Cells", "aliases": ["RBCCOUNT", "RBC COUNT", "RBC"], "result_value_raw": "4.9", "result_value_numeric": 4.9, "reference_range_raw": "4.5-6.5", "reference_low": 4.5, "reference_high": 6.5, "unit_raw": "mill/cumm", "unit_canonical": null, "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_03_r003", "row_type": "result", "test_name_raw": "WBCCOUNT", "test_name_canonical": "White Blood Cells / Leukocytes", "aliases": ["WBCCOUNT", "WBC COUNT", "WBC"], "result_value_raw": "18700", "result_value_numeric": 18700.0, "reference_range_raw": "4000- 10000", "reference_low": 4000.0, "reference_high": 10000.0, "unit_raw": "cell/cumm", "unit_canonical": null, "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null}
+          ]
+        },
+        {
+          "section_id": "differential_count_visible",
+          "title": "DIFFERENTIAL COUNT",
+          "rows": [
+            {"row_id": "cbc_03_r004", "row_type": "result", "test_name_raw": "NEUTROPHILS", "test_name_canonical": "Neutrophils Percentage", "aliases": ["NEUTROPHILS", "NEUT%"], "result_value_raw": "61", "result_value_numeric": 61.0, "reference_range_raw": "35-70", "reference_low": 35.0, "reference_high": 70.0, "unit_raw": "%", "unit_canonical": "%", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_03_r005", "row_type": "result", "test_name_raw": "LYMPHOCYTES", "test_name_canonical": "Lymphocytes Percentage", "aliases": ["LYMPHOCYTES", "LYMPH%"], "result_value_raw": "30", "result_value_numeric": 30.0, "reference_range_raw": "20-40", "reference_low": 20.0, "reference_high": 40.0, "unit_raw": "%", "unit_canonical": "%", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_03_r006", "row_type": "result", "test_name_raw": "EOSINOPHILS", "test_name_canonical": "Eosinophils Percentage", "aliases": ["EOSINOPHILS", "EO%"], "result_value_raw": "06", "result_value_numeric": 6.0, "reference_range_raw": "1-8", "reference_low": 1.0, "reference_high": 8.0, "unit_raw": "%", "unit_canonical": "%", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_03_r007", "row_type": "result", "test_name_raw": "MONOCYTES,", "test_name_canonical": "Monocytes Percentage", "aliases": ["MONOCYTES", "MONO%"], "result_value_raw": "03", "result_value_numeric": 3.0, "reference_range_raw": "1-6", "reference_low": 1.0, "reference_high": 6.0, "unit_raw": "%", "unit_canonical": "%", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": "Comma is visible after the test name."},
+            {"row_id": "cbc_03_r008", "row_type": "result", "test_name_raw": "BASOPHILS", "test_name_canonical": "Basophils Percentage", "aliases": ["BASOPHILS", "BASO%"], "result_value_raw": "00", "result_value_numeric": 0.0, "reference_range_raw": "0-1", "reference_low": 0.0, "reference_high": 1.0, "unit_raw": "%", "unit_canonical": "%", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_03_r009", "row_type": "result", "test_name_raw": "PCV(HAEMATOCRIT)", "test_name_canonical": "Hematocrit", "aliases": ["PCV(HAEMATOCRIT)", "PCV", "HCT"], "result_value_raw": "42", "result_value_numeric": 42.0, "reference_range_raw": "40-50", "reference_low": 40.0, "reference_high": 50.0, "unit_raw": "vol%", "unit_canonical": "%", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_03_r010", "row_type": "result", "test_name_raw": "MCV", "test_name_canonical": "Mean Corpuscular Volume", "aliases": ["MCV"], "result_value_raw": "84", "result_value_numeric": 84.0, "reference_range_raw": "78-92", "reference_low": 78.0, "reference_high": 92.0, "unit_raw": "fL", "unit_canonical": "fL", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_03_r011", "row_type": "result", "test_name_raw": "MCH", "test_name_canonical": "Mean Corpuscular Hemoglobin", "aliases": ["MCH"], "result_value_raw": "23", "result_value_numeric": 23.0, "reference_range_raw": "28-32", "reference_low": 28.0, "reference_high": 32.0, "unit_raw": "Pg", "unit_canonical": "pg", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_03_r012", "row_type": "result", "test_name_raw": "MCHC", "test_name_canonical": "Mean Corpuscular Hemoglobin Concentration", "aliases": ["MCHC"], "result_value_raw": "27", "result_value_numeric": 27.0, "reference_range_raw": "30-36", "reference_low": 30.0, "reference_high": 36.0, "unit_raw": "%", "unit_canonical": "%", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_03_r013", "row_type": "result", "test_name_raw": "PLATELETCOUNT", "test_name_canonical": "Platelets", "aliases": ["PLATELETCOUNT", "PLATELET COUNT", "PLT"], "result_value_raw": "2.4", "result_value_numeric": 2.4, "reference_range_raw": "1.5-4.5", "reference_low": 1.5, "reference_high": 4.5, "unit_raw": "lakhs/cumm", "unit_canonical": null, "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": "Lower part of row is visible; subsequent rows are not transcribed."}
+          ]
+        }
+      ]
+    }
+  ],
+  "reviewer_notes": "Only clearly visible rows are transcribed. Lower-page content below platelet count is not included."
+}

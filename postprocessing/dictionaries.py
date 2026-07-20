@@ -185,6 +185,12 @@ MEDICAL_TESTS_RAW = {
             "category": "Glucose Measurements",
         },
         {
+            "abbreviation": "OGTT 2h",
+            "name_en": "Oral Glucose Tolerance Test - 2 Hour",
+            "name_ar": "اختبار تحمل السكر بعد ساعتين",
+            "category": "Glucose Measurements",
+        },
+        {
             "abbreviation": "HbA1c",
             "name_en": "Glycated Hemoglobin",
             "name_ar": "السكر التراكمي",
@@ -365,6 +371,9 @@ UNIT_DICTIONARY = {
         "gldl",
         "gm/dl",
         "g %",
+        "غ/دل",
+        "غم/دل",
+        "جرام/دل",
     ],
     "mg/dL": [
         "mg/dl",
@@ -372,6 +381,9 @@ UNIT_DICTIONARY = {
         "mg/dI",
         "mgldl",
         "mg%",
+        "ملغ/دل",
+        "مغ/دل",
+        "مجم/دل",
     ],
     "10^3/uL": [
         "10^3/ul",
@@ -381,6 +393,7 @@ UNIT_DICTIONARY = {
         "10*3/ul",
         "k/ul",
         "thousand/ul",
+        "x10^3/ميكرولتر",
     ],
     "10^6/uL": [
         "10^6/ul",
@@ -389,28 +402,35 @@ UNIT_DICTIONARY = {
         "x10 6 ul",
         "m/ul",
         "million/ul",
+        "x10^6/ميكرولتر",
     ],
     "%": [
         "%",
         "percent",
         "percentage",
+        "٪",
+        "نسبة مئوية",
     ],
     "fL": [
         "fl",
         "f l",
+        "فمتولتر",
     ],
     "pg": [
         "pg",
+        "بيكوغرام",
     ],
     "U/L": [
         "u/l",
         "u / l",
         "iu/l",
         "iu / l",
+        "وحدة/لتر",
     ],
     "mmol/L": [
         "mmol/l",
         "mmol / l",
+        "مليمول/لتر",
     ],
     "umol/L": [
         "umol/l",
@@ -426,6 +446,7 @@ UNIT_DICTIONARY = {
     "ng/mL": [
         "ng/ml",
         "ng / ml",
+        "نانوغرام/مل",
     ],
     "uIU/mL": [
         "uiu/ml",
@@ -433,6 +454,8 @@ UNIT_DICTIONARY = {
         "µiu/ml",
         "μiu/ml",
         "micro iu/ml",
+        "ميكرو وحدة/مل",
+        "وحدة/مل",
     ],
 }
 
@@ -698,6 +721,310 @@ def build_lab_test_dictionary() -> dict[str, list[str]]:
         "PO4",
         "Phos",
     ])
+
+    # Extra CBC aliases for common OCR/lab variations used by KBS integration
+    dictionary.setdefault("Hematocrit", []).extend([
+        "HCT",
+        "PCV",
+        "Packed Cell Volume",
+        "Hematocrite",
+        "Haematocrit",
+        "المكداس",
+        "الهيماتوكريت",
+    ])
+
+    dictionary.setdefault("Mean Corpuscular Volume", []).extend([
+        "MCV",
+        "Mean Cell Volume",
+        "متوسط حجم الكرية",
+    ])
+
+    dictionary.setdefault("Mean Corpuscular Hemoglobin", []).extend([
+        "MCH",
+        "Mean Cell Hemoglobin",
+        "متوسط هيموغلوبين الكرية",
+    ])
+
+    dictionary.setdefault("Mean Corpuscular Hemoglobin Concentration", []).extend([
+        "MCHC",
+        "Mean Cell Hemoglobin Concentration",
+        "تركيز الهيموغلوبين الوسطي",
+    ])
+
+    dictionary.setdefault("Red Cell Distribution Width (Coefficient of Variation)", []).extend([
+        "RDW",
+        "RDW-CV",
+        "RDW CV",
+        "RDW%",
+        "Red Cell Distribution Width",
+        "عرض توزيع الكريات الحمراء",
+    ])
+
+    dictionary.setdefault("Red Cell Distribution Width (Standard Deviation)", []).extend([
+        "RDW-SD",
+        "RDW SD",
+        "RDW-SD.",
+    ])
+
+    dictionary.setdefault("Neutrophils Percentage", []).extend([
+        "NEU%",
+        "NEUT %",
+        "NEUT%",
+        "Neut %",
+        "Neutrophil %",
+        "Neutrophils %",
+        "Granulocytes %",
+        "GRAN%",
+        "Gran %",
+        "العدلات",
+        "نسبة العدلات",
+        "الخلايا المتعادلة",
+    ])
+
+    dictionary.setdefault("Absolute Neutrophil Count", []).extend([
+        "NEU#",
+        "NEUT #",
+        "NEUT#",
+        "ANC",
+        "Abs Neutrophils",
+        "Absolute Neutrophils",
+        "Neutrophils Absolute",
+        "العدد المطلق للعدلات",
+    ])
+
+    dictionary.setdefault("Lymphocytes Percentage", []).extend([
+        "LYM%",
+        "LYMPH %",
+        "LYMPH%",
+        "Lymph %",
+        "Lymphocyte %",
+        "Lymphocytes %",
+        "الخلايا اللمفاوية",
+        "الخلايا الليمفاوية",
+        "نسبة الخلايا اللمفاوية",
+        "نسبة الخلايا الليمفاوية",
+        "اللمفاويات",
+        "الليمفاويات",
+    ])
+
+    dictionary.setdefault("Absolute Lymphocyte Count", []).extend([
+        "LYM#",
+        "LYMPH #",
+        "LYMPH#",
+        "ALC",
+        "Abs Lymphocytes",
+        "Absolute Lymphocytes",
+        "Lymphocytes Absolute",
+        "العدد المطلق لللمفاويات",
+        "العدد المطلق للخلايا اللمفاوية",
+    ])
+
+    dictionary.setdefault("Monocytes Percentage", []).extend([
+        "MON%",
+        "MONO %",
+        "MONO%",
+        "Mono %",
+        "Monocyte %",
+        "Monocytes %",
+        "الوحيدات",
+        "نسبة الوحيدات",
+        "الخلايا الوحيدة",
+    ])
+
+    dictionary.setdefault("Absolute Monocyte Count", []).extend([
+        "MON#",
+        "MONO #",
+        "MONO#",
+        "Abs Monocytes",
+        "Absolute Monocytes",
+        "Monocytes Absolute",
+        "العدد المطلق للوحيدات",
+    ])
+
+    dictionary.setdefault("Eosinophils Percentage", []).extend([
+        "EOS%",
+        "EOS %",
+        "EO %",
+        "EO%",
+        "Eosin %",
+        "Eosinophil %",
+        "Eosinophils %",
+        "الحمضات",
+        "نسبة الحمضات",
+        "الخلايا الحمضية",
+        "نسبة الخلايا الحمضية",
+    ])
+
+    dictionary.setdefault("Absolute Eosinophil Count", []).extend([
+        "EOS#",
+        "EOS #",
+        "EO #",
+        "EO#",
+        "AEC",
+        "Abs Eosinophils",
+        "Absolute Eosinophils",
+        "Eosinophils Absolute",
+        "العدد المطلق للحمضات",
+    ])
+
+    dictionary.setdefault("Basophils Percentage", []).extend([
+        "BAS%",
+        "BAS %",
+        "BASO %",
+        "BASO%",
+        "Baso %",
+        "Basophil %",
+        "Basophils %",
+        "القعدات",
+        "الخلايا القاعدية",
+        "نسبة الخلايا القاعدية",
+    ])
+
+    dictionary.setdefault("Absolute Basophil Count", []).extend([
+        "BAS#",
+        "BAS #",
+        "BASO #",
+        "BASO#",
+        "Abs Basophils",
+        "Absolute Basophils",
+        "Basophils Absolute",
+        "العدد المطلق للخلايا القاعدية",
+    ])
+
+    dictionary.setdefault("Platelets", []).extend([
+        "Platelet",
+        "Platelet Count",
+        "Thrombocyte Count",
+        "PLT Count",
+        "عدد الصفائح",
+        "تعداد الصفائح",
+        "الصفائح",
+        "الصفيحات",
+        "الصفائح الدموية",
+    ])
+
+    dictionary.setdefault("Mean Platelet Volume", []).extend([
+        "MPV",
+        "Mean Platelet Vol",
+        "متوسط حجم الصفائح",
+    ])
+
+    dictionary.setdefault("Reticulocyte Percentage", []).extend([
+        "RET%",
+        "RET %",
+        "Retic %",
+        "Reticulocytes %",
+        "Reticulocyte %",
+        "الشبكيات",
+        "نسبة الشبكيات",
+        "الخلايا الشبكية",
+    ])
+
+    # Extra glucose aliases for KBS integration
+    dictionary.setdefault("Fasting Blood Sugar", []).extend([
+        "Fasting Blood Glucose",
+        "Fasting Plasma Glucose",
+        "FPG",
+        "FBG",
+        "FBS",
+        "Glucose Fasting",
+        "Fasting Glucose",
+        "سكر صائم",
+        "سكر الدم صائم",
+        "غلوكوز صائم",
+        "جلوكوز صائم",
+    ])
+
+    dictionary.setdefault("Random Blood Sugar", []).extend([
+        "Random Blood Glucose",
+        "Random Plasma Glucose",
+        "RPG",
+        "RBG",
+        "RBS",
+        "Random Glucose",
+        "سكر عشوائي",
+        "سكر الدم العشوائي",
+        "غلوكوز عشوائي",
+        "جلوكوز عشوائي",
+    ])
+
+    dictionary.setdefault("Postprandial Blood Sugar (2 hours)", []).extend([
+        "Postprandial Glucose",
+        "Post Prandial Glucose",
+        "2h PP",
+        "2 hr PP",
+        "2 hour postprandial glucose",
+        "PPG",
+        "PPBS",
+        "سكر بعد الأكل",
+        "سكر بعد الطعام",
+        "سكر بعد الأكل بساعتين",
+        "غلوكوز بعد الأكل",
+        "جلوكوز بعد الأكل",
+    ])
+
+    dictionary.setdefault("Oral Glucose Tolerance Test - 2 Hour", []).extend([
+        "OGTT",
+        "2h OGTT",
+        "OGTT 2h",
+        "2 Hour OGTT",
+        "2 hr OGTT",
+        "Oral Glucose Tolerance Test",
+        "Glucose Tolerance Test",
+        "Glucose Tolerance 2h",
+        "اختبار تحمل السكر",
+        "تحمل السكر",
+        "اختبار تحمل الغلوكوز",
+        "اختبار تحمل الجلوكوز",
+        "سكر بعد تحميل الغلوكوز",
+        "سكر بعد تحميل الجلوكوز",
+    ])
+
+    dictionary.setdefault("Glycated Hemoglobin", []).extend([
+        "A1c",
+        "A1C",
+        "Hb A1c",
+        "Hb A1C",
+        "HbA1c",
+        "HbA1C",
+        "HgbA1c",
+        "Hgb A1c",
+        "Glycohemoglobin",
+        "Glycated Hb",
+        "Glycosylated Hb",
+        "السكر التراكمي",
+        "الخضاب السكري",
+        "الهيموغلوبين السكري",
+        "الهيموجلوبين السكري",
+    ])
+
+    dictionary.setdefault("Estimated Average Glucose", []).extend([
+        "eAG",
+        "EAG",
+        "Estimated Avg Glucose",
+        "Average Glucose",
+        "متوسط الجلوكوز المقدر",
+        "متوسط الغلوكوز المقدر",
+    ])
+
+    dictionary.setdefault("Fasting Insulin", []).extend([
+        "Insulin",
+        "Fasting Insulin",
+        "Serum Insulin",
+        "Insulin Fasting",
+        "الإنسولين الصائم",
+        "الانسولين الصائم",
+    ])
+
+    dictionary.setdefault("C-Peptide", []).extend([
+        "C Peptide",
+        "C-Peptide",
+        "C peptide",
+        "C-peptid",
+        "الببتيد سي",
+        "سي ببتيد",
+    ])
+
 
     # Final dedupe after manual aliases
     for key, aliases in dictionary.items():

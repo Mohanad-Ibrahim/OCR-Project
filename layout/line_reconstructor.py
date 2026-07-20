@@ -1,4 +1,5 @@
 from core.models import OCRLine, OCRToken
+from layout.text_direction import logical_text, logical_token_order
 from utils.geometry import avg_confidence, merge_boxes
 
 
@@ -22,8 +23,8 @@ def group_tokens_into_lines(tokens: list[OCRToken], y_tolerance: int = 18) -> li
     lines: list[OCRLine] = []
 
     for line_id, group in enumerate(line_groups):
-        group = sorted(group, key=lambda t: t.cx)
-        line_text = " ".join(t.text for t in group).strip()
+        group = logical_token_order(group)
+        line_text = logical_text(group)
         line_bbox = merge_boxes([t.bbox for t in group])
         line_conf = avg_confidence(group)
         line_cy = sum(t.cy for t in group) / len(group)

@@ -5,14 +5,11 @@ import numpy as np
 
 
 def save_image(output_dir: Path, name: str, image):
-    """
-    Save image inside selected preprocessing output folder.
-    """
+    """Save a single explicitly requested image."""
     output_dir.mkdir(parents=True, exist_ok=True)
-
     output_path = output_dir / name
-    cv2.imwrite(str(output_path), image)
-
+    if not cv2.imwrite(str(output_path), image):
+        raise RuntimeError(f"Cannot save image: {output_path}")
     return output_path
 
 
@@ -65,31 +62,42 @@ def perspective_transform(image, points):
     return warped
 
 
-def find_document_contour(image, output_dir: Path):
+def maybe_save_image(output_dir: Path, name: str, image, *, enabled: bool) -> Path | None:
+    if not enabled:
+        return None
+    return save_image(output_dir, name, image)
+
+
+def find_document_contour(image, output_dir: Path | None = None, *, save_debug_images: bool = False):
     """
     Find the best 4-point contour, usually the document.
     Then return its 4 points.
     """
 
     resized = image.copy()
-    save_image(output_dir, "01_resized.png", resized)
+    if output_dir is not None:
+        maybe_save_image(output_dir, "01_resized.png", resized, enabled=save_debug_images)
 
     image_h, image_w = resized.shape[:2]
     image_area = image_h * image_w
 
     gray = cv2.cvtColor(resized, cv2.COLOR_BGR2GRAY)
-    save_image(output_dir, "02_gray.png", gray)
+    if output_dir is not None:
+        maybe_save_image(output_dir, "02_gray.png", gray, enabled=save_debug_images)
 
     blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-    save_image(output_dir, "03_blurred.png", blurred)
+    if output_dir is not None:
+        maybe_save_image(output_dir, "03_blurred.png", blurred, enabled=save_debug_images)
 
     edges = cv2.Canny(blurred, 75, 200)
-    save_image(output_dir, "04_edges.png", edges)
+    if output_dir is not None:
+        maybe_save_image(output_dir, "04_edges.png", edges, enabled=save_debug_images)
 
     # Close broken document borders.
     kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
     edges_closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel, iterations=2)
-    save_image(output_dir, "04_1_edges_closed.png", edges_closed)
+    if output_dir is not None:
+        maybe_save_image(output_dir, "04_1_edges_closed.png", edges_closed, enabled=save_debug_images)
 
     contours, _ = cv2.findContours(
         edges_closed.copy(),
@@ -124,11 +132,13 @@ def find_document_contour(image, output_dir: Path):
 
     outlined = resized.copy()
     cv2.drawContours(outlined, [document_contour], -1, (0, 255, 0), 3)
-    save_image(output_dir, "05_detected_document.png", outlined)
+    if output_dir is not None:
+        maybe_save_image(output_dir, "05_detected_document.png", outlined, enabled=save_debug_images)
 
     x, y, w, h = cv2.boundingRect(document_contour)
     cropped = resized[y:y + h, x:x + w]
-    save_image(output_dir, "06_cropped.png", cropped)
+    if output_dir is not None:
+        maybe_save_image(output_dir, "06_cropped.png", cropped, enabled=save_debug_images)
 
     points = document_contour.reshape(4, 2).astype("float32")
 
@@ -150,11 +160,15 @@ def preprocess_document(
     image_path: str,
     output_dir: str | Path,
     return_step: str = "enhanced",
+    *,
+    save_debug_images: bool = False,
+    output_name: str = "preprocessed_for_ocr.png",
 ) -> Path:
     """
     Preprocess image before OCR.
 
-    Saves all preprocessing steps and returns the selected image path for OCR.
+    Keeps preprocessing steps in memory and writes only the selected OCR working image.
+    Intermediate debug images are saved only when save_debug_images=True.
 
     return_step options:
     - "warped": perspective-corrected color image
@@ -168,36 +182,36 @@ def preprocess_document(
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
+    debug_dir = output_dir / "debug_images"
 
     image = cv2.imread(image_path)
 
     if image is None:
         raise FileNotFoundError(f"Image not found: {image_path}")
 
-    save_image(output_dir, "00_original.png", image)
+    maybe_save_image(debug_dir, "00_original.png", image, enabled=save_debug_images)
 
-    document_points = find_document_contour(image, output_dir)
+    document_points = find_document_contour(image, debug_dir, save_debug_images=save_debug_images)
 
     if document_points is not None:
         warped = perspective_transform(image, document_points)
-        warped_path = save_image(output_dir, "06_warped.png", warped)
     else:
         print("Document contour was not found. Using original image instead.")
         warped = image.copy()
-        warped_path = save_image(output_dir, "06_warped_fallback_original.png", warped)
+    maybe_save_image(debug_dir, "06_warped.png", warped, enabled=save_debug_images)
 
     warped_gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
-    warped_gray_path = save_image(output_dir, "07_warped_gray.png", warped_gray)
+    maybe_save_image(debug_dir, "07_warped_gray.png", warped_gray, enabled=save_debug_images)
 
     shadow_removed = remove_shadows(warped_gray)
-    shadow_removed_path = save_image(output_dir, "08_shadow_removed.png", shadow_removed)
+    maybe_save_image(debug_dir, "08_shadow_removed.png", shadow_removed, enabled=save_debug_images)
 
     clahe = cv2.createCLAHE(
         clipLimit=2.0,
         tileGridSize=(8, 8),
     )
     enhanced = clahe.apply(shadow_removed)
-    enhanced_path = save_image(output_dir, "09_contrast_enhanced.png", enhanced)
+    maybe_save_image(debug_dir, "09_contrast_enhanced.png", enhanced, enabled=save_debug_images)
 
     adaptive_threshold = cv2.adaptiveThreshold(
         enhanced,
@@ -207,7 +221,7 @@ def preprocess_document(
         31,
         15,
     )
-    adaptive_path = save_image(output_dir, "10_adaptive_threshold.png", adaptive_threshold)
+    maybe_save_image(debug_dir, "10_adaptive_threshold.png", adaptive_threshold, enabled=save_debug_images)
 
     _, otsu_threshold = cv2.threshold(
         enhanced,
@@ -215,7 +229,7 @@ def preprocess_document(
         255,
         cv2.THRESH_BINARY + cv2.THRESH_OTSU,
     )
-    otsu_path = save_image(output_dir, "11_otsu_threshold.png", otsu_threshold)
+    maybe_save_image(debug_dir, "11_otsu_threshold.png", otsu_threshold, enabled=save_debug_images)
 
     sharpen_kernel = np.array(
         [
@@ -225,27 +239,32 @@ def preprocess_document(
         ]
     )
     sharpened = cv2.filter2D(enhanced, -1, sharpen_kernel)
-    sharpened_path = save_image(output_dir, "12_sharpened.png", sharpened)
+    maybe_save_image(debug_dir, "12_sharpened.png", sharpened, enabled=save_debug_images)
 
-    step_paths = {
-        "warped": warped_path,
-        "gray": warped_gray_path,
-        "shadow_removed": shadow_removed_path,
-        "enhanced": enhanced_path,
-        "adaptive": adaptive_path,
-        "otsu": otsu_path,
-        "sharpened": sharpened_path,
+    step_images = {
+        "warped": warped,
+        "resized_color": image,
+        "gray": warped_gray,
+        "shadow_removed": shadow_removed,
+        "enhanced": enhanced,
+        "contrast_enhanced": enhanced,
+        "adaptive": adaptive_threshold,
+        "adaptive_threshold": adaptive_threshold,
+        "otsu": otsu_threshold,
+        "otsu_threshold": otsu_threshold,
+        "sharpened": sharpened,
     }
 
-    selected_path = step_paths.get(return_step)
+    selected_image = step_images.get(return_step)
 
-    if selected_path is None:
-        valid_steps = ", ".join(step_paths.keys())
+    if selected_image is None:
+        valid_steps = ", ".join(step_images.keys())
         raise ValueError(
             f"Invalid return_step: {return_step}. "
             f"Valid options are: {valid_steps}"
         )
 
+    selected_path = save_image(output_dir, output_name, selected_image)
     print(f"Preprocessing finished. Selected OCR image: {selected_path}")
 
     return selected_path
@@ -253,7 +272,8 @@ def preprocess_document(
 
 if __name__ == "__main__":
     preprocess_document(
-        image_path="1.png",
+        image_path="renal_01.png",
         output_dir="output_steps",
         return_step="enhanced",
+        save_debug_images=False,
     )

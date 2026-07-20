@@ -1,0 +1,42 @@
+{
+  "profile": {
+    "name": "report",
+    "version": "1.0",
+    "description": "Default ordered minimal laboratory report response for application integration.",
+    "response_contract_version": "2.0",
+    "default": true
+  },
+  "include": {
+    "document": true,
+    "quality": true,
+    "pages": false,
+    "tests": true,
+    "review_queue": false,
+    "warnings": false,
+    "diagnostics": false
+  },
+  "test_fields": [
+    "row_id",
+    "page_number",
+    "original_test_name",
+    "canonical_name",
+    "test_code",
+    "value",
+    "unit",
+    "reference_range",
+    "flag",
+    "review_status",
+    "review_reasons"
+  ],
+  "page_fields": [
+    "page_number",
+    "status",
+    "classification"
+  ],
+  "field_aliases": {},
+  "include_internal_provenance": false,
+  "omit_null_fields": false,
+  "omit_empty_lists": false,
+  "omit_empty_objects": false,
+  "flatten_single_page": true
+}

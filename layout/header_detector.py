@@ -4,6 +4,12 @@ from typing import Any
 from config.column_aliases import COLUMN_ALIASES
 from core.models import ColumnMatch, OCRLine, OCRToken
 from layout.line_reconstructor import group_tokens_into_lines
+from layout.text_direction import (
+    direction_from_tokens,
+    logical_token_order,
+    logical_text,
+    text_direction_metadata,
+)
 from utils.geometry import box_center, merge_boxes
 from utils.text import normalize_text, text_similarity
 
@@ -29,11 +35,12 @@ def best_column_alias_match(text: str, min_score: float = 0.78):
 
 def generate_ngrams(tokens: list[OCRToken], max_n: int = 3):
     ngrams = []
-    n = len(tokens)
+    ordered_tokens = logical_token_order(tokens)
+    n = len(ordered_tokens)
 
     for size in range(1, max_n + 1):
         for i in range(0, n - size + 1):
-            group = tokens[i:i + size]
+            group = ordered_tokens[i:i + size]
             text = " ".join(t.text for t in group)
             ngrams.append((text, group))
 
@@ -137,6 +144,20 @@ def add_column_boundaries(columns: dict[str, Any]) -> dict[str, Any]:
     return dict(ordered)
 
 
+def infer_table_direction(header_line: OCRLine, columns: dict[str, Any]) -> dict[str, Any]:
+    direction = direction_from_tokens(header_line.tokens)
+    visual_order_ltr = [key for key, _ in sorted(columns.items(), key=lambda item: item[1]["x_center"])]
+    visual_order_rtl = list(reversed(visual_order_ltr))
+    return {
+        "header_direction": direction,
+        "header_script": text_direction_metadata(logical_text(header_line.tokens)).get("script"),
+        "visual_column_order_ltr": visual_order_ltr,
+        "visual_column_order_rtl": visual_order_rtl,
+        "semantic_column_count": len(columns),
+        "test_name_position": columns.get("test_name", {}).get("x_center"),
+    }
+
+
 def detect_header_columns(
     tokens: list[OCRToken],
     y_tolerance: int = 18,
@@ -181,6 +202,7 @@ def detect_header_columns(
         for match in best_matches
     }
     columns = add_column_boundaries(columns)
+    direction_metadata = infer_table_direction(best_line, columns)
 
     return {
         "found": True,
@@ -193,12 +215,14 @@ def detect_header_columns(
             "cy": best_line.cy,
         },
         "columns": columns,
+        "direction_metadata": direction_metadata,
         "candidate_lines": [
             {
                 "line_id": item["line"].line_id,
-                "text": item["line"].text,
+                "text": logical_text(item["line"].tokens),
                 "score": round(float(item["score"]), 4),
                 "matches": [asdict(m) for m in item["matches"]],
+                "direction": direction_from_tokens(item["line"].tokens),
             }
             for item in sorted(candidates, key=lambda x: x["score"], reverse=True)
         ],

@@ -1,0 +1,152 @@
+# Python bytecode and build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+env*/
+.conda/
+conda-env/
+pyvenv.cfg
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+junit.xml
+test-results/
+.tox/
+.nox/
+hypothesis/
+
+# Type, lint, and tool caches
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.pytype/
+.cache/
+
+# IDE and editor files
+.idea/
+.vscode/
+*.code-workspace
+*.swp
+*.swo
+*~
+.project
+.settings/
+.classpath
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+secrets/
+credentials/
+
+# Logs
+*.log
+logs/
+log/
+
+# Temporary files
+tmp/
+temp/
+.tmp/
+*.tmp
+*.temp
+*.bak
+*.old
+
+# OCR and runtime outputs
+outputs/
+output/
+output_steps/
+results/
+generated_outputs/
+generated_results/
+generated_lab_dataset/
+generated_lab_dataset_small/
+generated_lab_dataset_sample/
+manual_baseline_output/
+manual_cli_output/
+manual_cli_pdf_output/
+runtime_pdf_test_pack/generated_inputs/
+runtime_pdf_test_pack/generated_outputs/
+runtime_api_test_pack/generated_results/
+runtime_api_test_pack/generated_outputs/
+pdf_pages/
+page_artifacts/
+preprocessing_outputs/
+preprocessing_steps/
+working_images/
+debug_images/
+diagnostics_images/
+uploaded_files/
+uploads/
+request_workspaces/
+table_row_building_output1/
+
+# Repository image artifacts
+*.png
+*.jpg
+*.jpeg
+*.bmp
+*.tif
+*.tiff
+*.webp
+*.gif
+
+# Generated OCR exports
+table_rows_result.json
+table_rows_result.html
+ocr_tokens.json
+RUNTIME_SUMMARY.md
+runtime_summary.json
+RUNTIME_API_SUMMARY.md
+runtime_api_summary.json
+
+# Paddle/model caches accidentally created in the repository
+.paddlex/
+paddle_models/
+models_cache/
+model_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb

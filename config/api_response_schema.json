@@ -1,0 +1,9 @@
+{
+  "format": "api_response_profile",
+  "version": "1.0",
+  "supported_response_contract_versions": ["1.0", "2.0"],
+  "allowed_profiles": ["report", "full", "compact", "integration"],
+  "allowed_top_level_sections": ["document", "quality", "pages", "tests", "review_queue", "warnings", "diagnostics"],
+  "allowed_test_fields": ["row_id", "page_number", "source_type", "original_test_name", "canonical_name", "test_code", "value", "unit", "reference_range", "flag", "confidence", "quality", "review_status", "warnings", "review_reasons"],
+  "allowed_page_fields": ["page_number", "status", "classification", "source_type", "quality", "tests", "warnings", "error", "errors", "row_count"]
+}

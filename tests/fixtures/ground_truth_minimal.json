@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "document_id": "fixture_doc",
+  "source_filename": "inputs/fixture.png",
+  "pages": [
+    {
+      "page_number": 1,
+      "section_headings": [
+        {"text": "SECTION", "reviewer_notes": "Not a result row."}
+      ],
+      "table_sections": [
+        {
+          "section_id": "main",
+          "title": "MAIN",
+          "rows": [
+            {
+              "row_id": "r001",
+              "row_type": "result",
+              "test_name_raw": "Glucose",
+              "test_name_canonical": "Glucose",
+              "aliases": ["Blood Glucose"],
+              "result_value_raw": "105",
+              "result_value_numeric": 105.0,
+              "reference_range_raw": "70 - 100",
+              "reference_low": 70.0,
+              "reference_high": 100.0,
+              "unit_raw": "mg/dL",
+              "unit_canonical": "mg/dL",
+              "flag": null,
+              "optional_fields": {},
+              "needs_manual_confirmation": false,
+              "reviewer_notes": null
+            },
+            {
+              "row_id": "r002",
+              "row_type": "result",
+              "test_name_raw": "Albumin",
+              "test_name_canonical": "Albumin",
+              "aliases": ["ALB"],
+              "result_value_raw": "4.2",
+              "result_value_numeric": 4.2,
+              "reference_range_raw": "3.5 - 5.0",
+              "reference_low": 3.5,
+              "reference_high": 5.0,
+              "unit_raw": "g/dL",
+              "unit_canonical": "g/dL",
+              "flag": null,
+              "optional_fields": {},
+              "needs_manual_confirmation": false,
+              "reviewer_notes": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "reviewer_notes": null
+}
+

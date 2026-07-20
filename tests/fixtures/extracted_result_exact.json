@@ -1,0 +1,51 @@
+{
+  "header_detection": {
+    "found": true,
+    "header_line": {"text": "Test Result Unit Range"},
+    "columns": {},
+    "lines": [{"text": "Glucose 105 mg/dL 70 - 100"}, {"text": "Albumin 4.2 g/dL 3.5 - 5.0"}]
+  },
+  "rows": [
+    {
+      "row_id": 0,
+      "raw_text": "Glucose 105 mg/dL 70 - 100",
+      "cells": {
+        "test_name": "Glucose",
+        "result_value": "105",
+        "unit": "mg/dL",
+        "reference_range": "70 - 100"
+      }
+    },
+    {
+      "row_id": 1,
+      "raw_text": "Albumin 4.2 g/dL 3.5 - 5.0",
+      "cells": {
+        "test_name": "Albumin",
+        "result_value": "4.2",
+        "unit": "g/dL",
+        "reference_range": "3.5 - 5.0"
+      }
+    }
+  ],
+  "postprocessing": [
+    {
+      "row_id": 0,
+      "original_cells": {
+        "test_name": "Glucose",
+        "result_value": "105",
+        "unit": "mg/dL",
+        "reference_range": "70 - 100"
+      }
+    },
+    {
+      "row_id": 1,
+      "original_cells": {
+        "test_name": "Albumin",
+        "result_value": "4.2",
+        "unit": "g/dL",
+        "reference_range": "3.5 - 5.0"
+      }
+    }
+  ]
+}
+

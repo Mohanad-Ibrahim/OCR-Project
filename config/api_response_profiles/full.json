@@ -1,0 +1,53 @@
+{
+  "profile": {
+    "name": "full",
+    "version": "1.0",
+    "description": "Backward-compatible API-001 public response with all fixed-contract sections.",
+    "response_contract_version": "1.0",
+    "default": false
+  },
+  "include": {
+    "document": true,
+    "quality": true,
+    "pages": true,
+    "tests": true,
+    "review_queue": true,
+    "warnings": true,
+    "diagnostics": true
+  },
+  "test_fields": [
+    "row_id",
+    "page_number",
+    "source_type",
+    "original_test_name",
+    "canonical_name",
+    "test_code",
+    "value",
+    "unit",
+    "reference_range",
+    "flag",
+    "confidence",
+    "quality",
+    "review_status",
+    "warnings",
+    "review_reasons"
+  ],
+  "page_fields": [
+    "page_number",
+    "status",
+    "classification",
+    "source_type",
+    "row_count",
+    "quality",
+    "tests",
+    "warnings",
+    "error",
+    "errors"
+  ],
+  "field_aliases": {},
+  "include_internal_provenance": true,
+  "omit_null_fields": false,
+  "omit_empty_lists": false,
+  "omit_empty_objects": false,
+  "flatten_single_page": false
+}

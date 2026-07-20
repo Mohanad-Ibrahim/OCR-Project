@@ -1,0 +1,44 @@
+{
+  "profile": {
+    "name": "compact",
+    "version": "1.0",
+    "description": "Alias of the API-004 ordered minimal report response for lightweight clients.",
+    "response_contract_version": "2.0",
+    "default": false
+  },
+  "include": {
+    "document": true,
+    "quality": true,
+    "pages": false,
+    "tests": true,
+    "review_queue": false,
+    "warnings": true,
+    "diagnostics": false
+  },
+  "test_fields": [
+    "row_id",
+    "page_number",
+    "original_test_name",
+    "canonical_name",
+    "test_code",
+    "value",
+    "unit",
+    "reference_range",
+    "review_status",
+    "warnings"
+  ],
+  "page_fields": [
+    "page_number",
+    "status",
+    "classification",
+    "quality",
+    "warnings",
+    "error"
+  ],
+  "field_aliases": {},
+  "include_internal_provenance": true,
+  "omit_null_fields": true,
+  "omit_empty_lists": true,
+  "omit_empty_objects": true,
+  "flatten_single_page": true
+}

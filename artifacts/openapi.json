@@ -1,0 +1,968 @@
+{
+  "components": {
+    "schemas": {
+      "APIErrorBody": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "APIErrorBody",
+        "type": "object"
+      },
+      "Body_analyze_api_v1_ocr_analyze_post": {
+        "properties": {
+          "continue_on_page_error": {
+            "default": true,
+            "description": "Reserved for PDF page error policy; current OCR-008 pipeline isolates page failures.",
+            "title": "Continue On Page Error",
+            "type": "boolean"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "PDF, PNG, JPG, or JPEG laboratory report.",
+            "title": "File",
+            "type": "string"
+          },
+          "include_diagnostics": {
+            "default": false,
+            "description": "Include compact non-token diagnostics in the response.",
+            "title": "Include Diagnostics",
+            "type": "boolean"
+          },
+          "preprocessing_step": {
+            "default": "enhanced",
+            "description": "Preprocessing step for image inputs.",
+            "title": "Preprocessing Step",
+            "type": "string"
+          },
+          "response_profile": {
+            "default": "report",
+            "description": "Public response projection. Allowed values: report, full, compact, integration.",
+            "title": "Response Profile",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_analyze_api_v1_ocr_analyze_post",
+        "type": "object"
+      },
+      "ErrorEnvelope": {
+        "properties": {
+          "api_version": {
+            "title": "Api Version",
+            "type": "string"
+          },
+          "error": {
+            "$ref": "#/components/schemas/APIErrorBody"
+          },
+          "report": {
+            "title": "Report",
+            "type": "null"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "response_contract_version": {
+            "title": "Response Contract Version",
+            "type": "string"
+          },
+          "response_profile": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Profile"
+          },
+          "success": {
+            "const": false,
+            "default": false,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "request_id",
+          "api_version",
+          "response_contract_version",
+          "error"
+        ],
+        "title": "ErrorEnvelope",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "SuccessEnvelope": {
+        "properties": {
+          "api_version": {
+            "title": "Api Version",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error": {
+            "title": "Error",
+            "type": "null"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          },
+          "response_contract_version": {
+            "title": "Response Contract Version",
+            "type": "string"
+          },
+          "response_profile": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Profile"
+          },
+          "success": {
+            "const": true,
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "request_id",
+          "api_version",
+          "response_contract_version"
+        ],
+        "title": "SuccessEnvelope",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Production-oriented OCR API for structured medical laboratory report extraction from images and PDFs. Supports English and Arabic/RTL reports, native-text PDFs, scanned PDFs, confidence details, quality scoring, and review prioritization. This service extracts structured laboratory data and does not provide medical diagnosis or treatment advice.",
+    "title": "Medical Laboratory OCR API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/health/ready": {
+      "get": {
+        "operationId": "ready_api_v1_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Readiness check",
+        "tags": [
+          "Service"
+        ]
+      }
+    },
+    "/api/v1/info": {
+      "get": {
+        "operationId": "info_api_v1_info_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Service capabilities",
+        "tags": [
+          "Service"
+        ]
+      }
+    },
+    "/api/v1/ocr/analyze": {
+      "post": {
+        "description": "Accepts multipart image or PDF uploads and invokes the existing OCR pipeline with automatic Arabic/English handling. Callers no longer select language. The API uses cached lazy OCR model providers when OCR is required; native-text PDFs may avoid OCR model initialization. Supports English, Arabic, and mixed Arabic/English laboratory reports, native-text PDFs, scanned PDFs, and multi-page PDF provenance. The default response is an ordered minimal report object. Each test contains name, original_name, value, value_raw, unit, reference_range, flag, needs_review, and review_reasons. The response_profile field selects a built-in public projection: report, full, compact, or integration. Report is the default. Integration uses the ordered report contract. Full explicitly returns the detailed debug response. Diagnostics are returned only with the full profile when include_diagnostics is true. Uploads are size-bounded, filenames and small form fields are length-bounded, images are pixel-bounded, PDF page count/render dimensions/total rendered pixels are bounded, and OCR processing is guarded by a configurable timeout and concurrency limit. Native-text PDFs can be processed without initializing PaddleOCR; image, scanned PDF, and OCR-required mixed PDF paths require the OCR dependency. Source confidence is null for native PDF text. Success status does not guarantee every extracted field is accepted; callers must inspect report.needs_review and each test's review_reasons. This service extracts structured laboratory data and does not provide medical diagnosis or treatment advice.",
+        "operationId": "analyze_api_v1_ocr_analyze_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_analyze_api_v1_ocr_analyze_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "arabic_image": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "report": {
+                        "document_type": "image",
+                        "needs_review": false,
+                        "original_filename": "report.png",
+                        "pages_count": 1,
+                        "review_count": 0,
+                        "status": "success",
+                        "tests": [
+                          {
+                            "name": "Hemoglobin",
+                            "needs_review": false,
+                            "order": 1,
+                            "original_name": "الهيموغلوبين",
+                            "page": 1,
+                            "reference_range": {
+                              "max": 17.0,
+                              "min": 13.0,
+                              "raw": "13.0 - 17.0"
+                            },
+                            "review_reasons": [],
+                            "row_id": "page-0001-row-0001",
+                            "test_code": "CBC_HGB",
+                            "unit": "g/dL",
+                            "value": 13.5,
+                            "value_raw": "13.5"
+                          }
+                        ],
+                        "tests_count": 1
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "response_profile": {
+                        "name": "report",
+                        "version": "1.0"
+                      },
+                      "success": true
+                    }
+                  },
+                  "english_image": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "report": {
+                        "document_type": "image",
+                        "needs_review": false,
+                        "original_filename": "report.png",
+                        "pages_count": 1,
+                        "review_count": 0,
+                        "status": "success",
+                        "tests": [
+                          {
+                            "name": "Hemoglobin",
+                            "needs_review": false,
+                            "order": 1,
+                            "original_name": "Hemoglobin",
+                            "page": 1,
+                            "reference_range": {
+                              "max": 17.0,
+                              "min": 13.0,
+                              "raw": "13.0 - 17.0"
+                            },
+                            "review_reasons": [],
+                            "row_id": "page-0001-row-0001",
+                            "test_code": "CBC_HGB",
+                            "unit": "g/dL",
+                            "value": 13.5,
+                            "value_raw": "13.5"
+                          }
+                        ],
+                        "tests_count": 1
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "response_profile": {
+                        "name": "report",
+                        "version": "1.0"
+                      },
+                      "success": true
+                    }
+                  },
+                  "integration_image": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "report": {
+                        "document_type": "image",
+                        "needs_review": false,
+                        "original_filename": "report.png",
+                        "pages_count": 1,
+                        "review_count": 0,
+                        "status": "success",
+                        "tests": [
+                          {
+                            "name": "Hemoglobin",
+                            "needs_review": false,
+                            "order": 1,
+                            "original_name": "Hemoglobin",
+                            "page": 1,
+                            "reference_range": {
+                              "max": 17.0,
+                              "min": 13.0,
+                              "raw": "13.0 - 17.0"
+                            },
+                            "review_reasons": [],
+                            "row_id": "page-0001-row-0001",
+                            "test_code": "CBC_HGB",
+                            "unit": "g/dL",
+                            "value": 13.5,
+                            "value_raw": "13.5"
+                          }
+                        ],
+                        "tests_count": 1
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "response_profile": {
+                        "name": "integration",
+                        "version": "1.0"
+                      },
+                      "success": true
+                    }
+                  },
+                  "mixed_arabic_english_report": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "report": {
+                        "document_type": "image",
+                        "needs_review": false,
+                        "original_filename": "report.png",
+                        "pages_count": 1,
+                        "review_count": 0,
+                        "status": "success",
+                        "tests": [
+                          {
+                            "name": "Hemoglobin",
+                            "needs_review": false,
+                            "order": 1,
+                            "original_name": "Hemoglobin",
+                            "page": 1,
+                            "reference_range": {
+                              "max": 17.0,
+                              "min": 13.0,
+                              "raw": "13.0 - 17.0"
+                            },
+                            "review_reasons": [],
+                            "row_id": "page-0001-row-0001",
+                            "test_code": "CBC_HGB",
+                            "unit": "g/dL",
+                            "value": 13.5,
+                            "value_raw": "13.5"
+                          },
+                          {
+                            "name": "Fasting Blood Sugar",
+                            "needs_review": false,
+                            "order": 2,
+                            "original_name": "سكر الدم الصائم",
+                            "page": 1,
+                            "reference_range": {
+                              "max": 17.0,
+                              "min": 13.0,
+                              "raw": "13.0 - 17.0"
+                            },
+                            "review_reasons": [],
+                            "row_id": "page-0001-row-0002",
+                            "test_code": "CBC_HGB",
+                            "unit": "mg/dL",
+                            "value": 13.5,
+                            "value_raw": "13.5"
+                          }
+                        ],
+                        "tests_count": 2
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "response_profile": {
+                        "name": "report",
+                        "version": "1.0"
+                      },
+                      "success": true
+                    }
+                  },
+                  "multi_page_pdf": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "report": {
+                        "document_type": "image",
+                        "needs_review": false,
+                        "original_filename": "report.png",
+                        "pages_count": 1,
+                        "review_count": 0,
+                        "status": "success",
+                        "tests": [
+                          {
+                            "name": "Hemoglobin",
+                            "needs_review": false,
+                            "order": 1,
+                            "original_name": "Hemoglobin",
+                            "page": 1,
+                            "reference_range": {
+                              "max": 17.0,
+                              "min": 13.0,
+                              "raw": "13.0 - 17.0"
+                            },
+                            "review_reasons": [],
+                            "row_id": "page-0001-row-0001",
+                            "test_code": "CBC_HGB",
+                            "unit": "g/dL",
+                            "value": 13.5,
+                            "value_raw": "13.5"
+                          }
+                        ],
+                        "tests_count": 1
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "response_profile": {
+                        "name": "report",
+                        "version": "1.0"
+                      },
+                      "success": true
+                    }
+                  },
+                  "native_text_pdf": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "report": {
+                        "document_type": "image",
+                        "needs_review": false,
+                        "original_filename": "report.png",
+                        "pages_count": 1,
+                        "review_count": 0,
+                        "status": "success",
+                        "tests": [
+                          {
+                            "name": "Hemoglobin",
+                            "needs_review": false,
+                            "order": 1,
+                            "original_name": "Hemoglobin",
+                            "page": 1,
+                            "reference_range": {
+                              "max": 17.0,
+                              "min": 13.0,
+                              "raw": "13.0 - 17.0"
+                            },
+                            "review_reasons": [],
+                            "row_id": "page-0001-row-0001",
+                            "test_code": "CBC_HGB",
+                            "unit": "g/dL",
+                            "value": 13.5,
+                            "value_raw": "13.5"
+                          }
+                        ],
+                        "tests_count": 1
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "response_profile": {
+                        "name": "report",
+                        "version": "1.0"
+                      },
+                      "success": true
+                    }
+                  },
+                  "partial_pdf": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "report": {
+                        "document_type": "image",
+                        "needs_review": false,
+                        "original_filename": "report.png",
+                        "pages_count": 1,
+                        "review_count": 0,
+                        "status": "success",
+                        "tests": [
+                          {
+                            "name": "Hemoglobin",
+                            "needs_review": false,
+                            "order": 1,
+                            "original_name": "Hemoglobin",
+                            "page": 1,
+                            "reference_range": {
+                              "max": 17.0,
+                              "min": 13.0,
+                              "raw": "13.0 - 17.0"
+                            },
+                            "review_reasons": [],
+                            "row_id": "page-0001-row-0001",
+                            "test_code": "CBC_HGB",
+                            "unit": "g/dL",
+                            "value": 13.5,
+                            "value_raw": "13.5"
+                          }
+                        ],
+                        "tests_count": 1
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "response_profile": {
+                        "name": "report",
+                        "version": "1.0"
+                      },
+                      "success": true
+                    }
+                  },
+                  "requires_review": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "report": {
+                        "document_type": "image",
+                        "needs_review": false,
+                        "original_filename": "report.png",
+                        "pages_count": 1,
+                        "review_count": 0,
+                        "status": "success",
+                        "tests": [
+                          {
+                            "name": "Hemoglobin",
+                            "needs_review": false,
+                            "order": 1,
+                            "original_name": "Hemoglobin",
+                            "page": 1,
+                            "reference_range": {
+                              "max": 17.0,
+                              "min": 13.0,
+                              "raw": "13.0 - 17.0"
+                            },
+                            "review_reasons": [],
+                            "row_id": "page-0001-row-0001",
+                            "test_code": "CBC_HGB",
+                            "unit": "g/dL",
+                            "value": 13.5,
+                            "value_raw": "13.5"
+                          }
+                        ],
+                        "tests_count": 1
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "response_profile": {
+                        "name": "report",
+                        "version": "1.0"
+                      },
+                      "success": true
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessEnvelope"
+                }
+              }
+            },
+            "description": "OCR analysis completed. Inspect report.needs_review and test review_reasons; success does not mean every field is accepted."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "encrypted_pdf": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "error": {
+                        "code": "pdf_encrypted",
+                        "details": {},
+                        "message": "Encrypted PDF is not supported."
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "success": false
+                    }
+                  },
+                  "invalid_signature": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "error": {
+                        "code": "unsupported_file_type",
+                        "details": {},
+                        "message": "Only PDF, PNG, JPG, and JPEG files are supported."
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "success": false
+                    }
+                  },
+                  "unknown_profile": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "error": {
+                        "code": "response_profile_not_found",
+                        "details": {
+                          "profile": "unknown"
+                        },
+                        "message": "The requested response profile does not exist."
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "success": false
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invalid request, malformed multipart content, unknown response profile, or encrypted PDF."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "file_too_large": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "error": {
+                        "code": "file_too_large",
+                        "details": {},
+                        "message": "Uploaded file exceeds the configured size limit."
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "success": false
+                    }
+                  },
+                  "oversized_image": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "error": {
+                        "code": "image_pixel_limit_exceeded",
+                        "details": {},
+                        "message": "Uploaded image exceeds the configured pixel limit."
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "success": false
+                    }
+                  },
+                  "oversized_pdf_render": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "error": {
+                        "code": "pdf_render_limit_exceeded",
+                        "details": {},
+                        "message": "PDF rendered page dimensions exceed configured limits."
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "success": false
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Upload, image pixel, PDF page, or PDF render resource limit exceeded."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "unsupported_file_type": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "error": {
+                        "code": "unsupported_file_type",
+                        "details": {},
+                        "message": "Only PDF, PNG, JPG, and JPEG files are supported."
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "success": false
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unsupported file type or invalid file signature."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "ocr_failure": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "error": {
+                        "code": "ocr_processing_failed",
+                        "details": {},
+                        "message": "OCR processing failed."
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "success": false
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal OCR processing failure."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "service_busy": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "error": {
+                        "code": "service_busy",
+                        "details": {
+                          "retry": "Retry shortly."
+                        },
+                        "message": "OCR service is busy. Retry after the current request completes."
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "success": false
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "OCR dependency is unavailable or all OCR processing slots are busy."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "request_timeout": {
+                    "value": {
+                      "api_version": "1.0.0",
+                      "error": {
+                        "code": "request_timeout",
+                        "details": {
+                          "timeout_seconds": 120.0
+                        },
+                        "message": "OCR request exceeded the configured processing timeout."
+                      },
+                      "request_id": "ocr-example",
+                      "response_contract_version": "2.0",
+                      "success": false
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "OCR processing exceeded the configured timeout."
+          }
+        },
+        "summary": "Analyze an uploaded laboratory report image or PDF",
+        "tags": [
+          "OCR"
+        ]
+      }
+    },
+    "/api/v1/response-profiles": {
+      "get": {
+        "operationId": "list_response_profiles_api_v1_response_profiles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List available response profiles",
+        "tags": [
+          "Service"
+        ]
+      }
+    },
+    "/api/v1/response-profiles/{profile_name}": {
+      "get": {
+        "operationId": "get_response_profile_api_v1_response_profiles__profile_name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_name",
+            "required": true,
+            "schema": {
+              "title": "Profile Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get response profile summary",
+        "tags": [
+          "Service"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Liveness check",
+        "tags": [
+          "Health"
+        ]
+      }
+    }
+  }
+}

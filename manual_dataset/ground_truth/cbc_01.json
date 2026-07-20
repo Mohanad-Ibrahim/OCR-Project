@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0",
+  "document_id": "cbc_01",
+  "source_filename": "inputs/cbc_01.png",
+  "pages": [
+    {
+      "page_number": 1,
+      "section_headings": [
+        {"text": "COMPLETE BLOOD COUNT", "reviewer_notes": "Document title."},
+        {"text": "DIFFERENTIAL COUNT", "reviewer_notes": "Section heading, not a result row."},
+        {"text": "MORPHOLOGICAL EVALUATION", "reviewer_notes": "Section heading, not a result row."}
+      ],
+      "table_sections": [
+        {
+          "section_id": "cbc_main",
+          "title": "COMPLETE BLOOD COUNT",
+          "rows": [
+            {"row_id": "cbc_01_r001", "row_type": "result", "test_name_raw": "HAEMOGLOBIN", "test_name_canonical": "Hemoglobin", "aliases": ["Hemoglobin", "Haemoglobin", "HGB", "Hb"], "result_value_raw": "11.8", "result_value_numeric": 11.8, "reference_range_raw": "13.5 to 18.0", "reference_low": 13.5, "reference_high": 18.0, "unit_raw": "g/dl", "unit_canonical": "g/dL", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_01_r002", "row_type": "result", "test_name_raw": "TOTAL ERYTHROCYTE (RBC) COUNT", "test_name_canonical": "Red Blood Cells", "aliases": ["RBC", "TOTAL ERYTHROCYTE (RBC) COUNT"], "result_value_raw": "4.02", "result_value_numeric": 4.02, "reference_range_raw": "4.2 to 5.6", "reference_low": 4.2, "reference_high": 5.6, "unit_raw": "X 10^6/uL", "unit_canonical": "10^6/uL", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_01_r003", "row_type": "result", "test_name_raw": "PACKED CELLS VOLUME", "test_name_canonical": "Hematocrit", "aliases": ["PACKED CELLS VOLUME", "PCV", "HCT"], "result_value_raw": "33.5", "result_value_numeric": 33.5, "reference_range_raw": "42 to 52", "reference_low": 42.0, "reference_high": 52.0, "unit_raw": "%", "unit_canonical": "%", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_01_r004", "row_type": "result", "test_name_raw": "MCV (CBC).", "test_name_canonical": "Mean Corpuscular Volume", "aliases": ["MCV", "MCV (CBC)."], "result_value_raw": "83.33", "result_value_numeric": 83.33, "reference_range_raw": "81.2 to 94.0", "reference_low": 81.2, "reference_high": 94.0, "unit_raw": "fL", "unit_canonical": "fL", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_01_r005", "row_type": "result", "test_name_raw": "MCH (CBC)", "test_name_canonical": "Mean Corpuscular Hemoglobin", "aliases": ["MCH", "MCH (CBC)"], "result_value_raw": "29.35", "result_value_numeric": 29.35, "reference_range_raw": "27 to 31", "reference_low": 27.0, "reference_high": 31.0, "unit_raw": "pg", "unit_canonical": "pg", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_01_r006", "row_type": "result", "test_name_raw": "MCHC(MEAN CELL HB CONCENTRATION)", "test_name_canonical": "Mean Corpuscular Hemoglobin Concentration", "aliases": ["MCHC", "MCHC(MEAN CELL HB CONCENTRATION)"], "result_value_raw": "35.22", "result_value_numeric": 35.22, "reference_range_raw": "30 to 36", "reference_low": 30.0, "reference_high": 36.0, "unit_raw": "g/dl", "unit_canonical": "g/dL", "flag": null, "optional_fields": {"multi_line_test_name": true}, "needs_manual_confirmation": false, "reviewer_notes": "Visible test name wraps over two lines."},
+            {"row_id": "cbc_01_r007", "row_type": "result", "test_name_raw": "TOTAL WBC COUNT", "test_name_canonical": "White Blood Cells / Leukocytes", "aliases": ["WBC", "TOTAL WBC COUNT"], "result_value_raw": "7510", "result_value_numeric": 7510.0, "reference_range_raw": "4000 to 11000", "reference_low": 4000.0, "reference_high": 11000.0, "unit_raw": "/Cu mm", "unit_canonical": null, "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": "Unit is preserved as shown; canonical unit left null because project dictionary may not contain this exact unit."}
+          ]
+        },
+        {
+          "section_id": "differential_count",
+          "title": "DIFFERENTIAL COUNT",
+          "rows": [
+            {"row_id": "cbc_01_r008", "row_type": "result", "test_name_raw": "NEUTROPHILS", "test_name_canonical": "Neutrophils Percentage", "aliases": ["NEUTROPHILS", "NEUT%"], "result_value_raw": "60", "result_value_numeric": 60.0, "reference_range_raw": "40 to 75", "reference_low": 40.0, "reference_high": 75.0, "unit_raw": "%", "unit_canonical": "%", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_01_r009", "row_type": "result", "test_name_raw": "LYMPHOCYTES", "test_name_canonical": "Lymphocytes Percentage", "aliases": ["LYMPHOCYTES", "LYMPH%"], "result_value_raw": "32", "result_value_numeric": 32.0, "reference_range_raw": null, "reference_low": null, "reference_high": null, "unit_raw": "%", "unit_canonical": "%", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": "Reference range cell appears blank."},
+            {"row_id": "cbc_01_r010", "row_type": "result", "test_name_raw": "EOSINOPHILS", "test_name_canonical": "Eosinophils Percentage", "aliases": ["EOSINOPHILS", "EO%"], "result_value_raw": "03", "result_value_numeric": 3.0, "reference_range_raw": null, "reference_low": null, "reference_high": null, "unit_raw": "%", "unit_canonical": "%", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": "Reference range cell appears blank."},
+            {"row_id": "cbc_01_r011", "row_type": "result", "test_name_raw": "MONOCYTES", "test_name_canonical": "Monocytes Percentage", "aliases": ["MONOCYTES", "MONO%"], "result_value_raw": "05", "result_value_numeric": 5.0, "reference_range_raw": null, "reference_low": null, "reference_high": null, "unit_raw": "%", "unit_canonical": "%", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": "Reference range cell appears blank."},
+            {"row_id": "cbc_01_r012", "row_type": "result", "test_name_raw": "BASOPHILS", "test_name_canonical": "Basophils Percentage", "aliases": ["BASOPHILS", "BASO%"], "result_value_raw": "00", "result_value_numeric": 0.0, "reference_range_raw": "0 to 2", "reference_low": 0.0, "reference_high": 2.0, "unit_raw": "%", "unit_canonical": "%", "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null},
+            {"row_id": "cbc_01_r013", "row_type": "result", "test_name_raw": "PLATELET COUNT", "test_name_canonical": "Platelets", "aliases": ["PLATELET COUNT", "PLT"], "result_value_raw": "353000", "result_value_numeric": 353000.0, "reference_range_raw": "150000 to 500000", "reference_low": 150000.0, "reference_high": 500000.0, "unit_raw": "/cu mm", "unit_canonical": null, "flag": null, "optional_fields": {}, "needs_manual_confirmation": false, "reviewer_notes": null}
+          ]
+        },
+        {
+          "section_id": "morphological_evaluation",
+          "title": "MORPHOLOGICAL EVALUATION",
+          "rows": [
+            {"row_id": "cbc_01_r014", "row_type": "result", "test_name_raw": "RDW(RED CELL DISTRIBUTION WIDTH)", "test_name_canonical": "Red Cell Distribution Width (Coefficient of Variation)", "aliases": ["RDW", "RDW(RED CELL DISTRIBUTION WIDTH)"], "result_value_raw": "12.8", "result_value_numeric": 12.8, "reference_range_raw": "11.5 to 14.0", "reference_low": 11.5, "reference_high": 14.0, "unit_raw": "%", "unit_canonical": "%", "flag": null, "optional_fields": {"multi_line_test_name": true}, "needs_manual_confirmation": false, "reviewer_notes": "Visible test name wraps over two lines."}
+          ]
+        }
+      ]
+    }
+  ],
+  "reviewer_notes": "Narrative analyzer footer and end-of-report text are not medical-result rows."
+}

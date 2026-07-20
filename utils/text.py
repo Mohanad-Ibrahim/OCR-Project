@@ -1,31 +1,12 @@
-import re
 from difflib import SequenceMatcher
 
-
-ARABIC_DIGITS_MAP = str.maketrans("٠١٢٣٤٥٦٧٨٩٫٬", "0123456789.,")
+from layout.text_direction import normalize_for_matching
 
 
 def normalize_text(text: str) -> str:
     if text is None:
         return ""
-
-    text = str(text)
-    text = text.translate(ARABIC_DIGITS_MAP)
-    text = text.lower().strip()
-
-    text = text.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
-    text = text.replace("ة", "ه")
-    text = text.replace("ى", "ي")
-
-    text = text.replace("_", " ")
-    text = text.replace("-", " ")
-    text = text.replace(".", " ")
-    text = text.replace(":", " ")
-    text = text.replace("/", " / ")
-
-    text = re.sub(r"[^\w\s\u0600-\u06FF/]", " ", text)
-    text = re.sub(r"\s+", " ", text).strip()
-    return text
+    return normalize_for_matching(text)
 
 
 def text_similarity(a: str, b: str) -> float:
