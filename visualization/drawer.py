@@ -72,16 +72,26 @@ def draw_detected_columns(
 
     for column_key, data in columns.items():
         color = COLUMN_COLORS.get(column_key, (0, 150, 255))
-        x1, y1, x2, y2 = [int(v) for v in data["bbox"]]
-        cx = int((x1 + x2) / 2)
-        cy = int((y1 + y2) / 2)
+        cx = int(data["x_center"])
 
-        cv2.rectangle(annotated, (x1, y1), (x2, y2), color, 2)
+        if data.get("bbox") is not None:
+            x1, y1, x2, y2 = [int(v) for v in data["bbox"]]
+            cv2.rectangle(annotated, (x1, y1), (x2, y2), color, 2)
+            cy = int((y1 + y2) / 2)
+            label_x, label_y = x1, max(25, y1 - 8)
+        else:
+            # Inferred/synthetic column: no OCR-matched box exists. Anchor
+            # the marker to the header row's own vertical extent instead.
+            y1, y2 = int(header_box[1]), int(header_box[3])
+            cy = int((y1 + y2) / 2)
+            label_x, label_y = cx, max(25, y1 - 8)
+
         cv2.circle(annotated, (cx, cy), 4, color, -1)
         cv2.line(annotated, (cx, cy), (cx, h - 1), color, 2)
 
-        label = f"{column_key}: {data['matched_text']}"
-        draw_text_with_background(annotated, label, x1, max(25, y1 - 8), color)
+        label_suffix = " (inferred)" if data.get("inferred") else ""
+        label = f"{column_key}: {data.get('matched_text') or 'n/a'}{label_suffix}"
+        draw_text_with_background(annotated, label, label_x, label_y, color)
 
         if draw_column_bounds:
             x_min = data.get("x_min_estimated")

@@ -177,7 +177,7 @@ def test_pdf_temporary_page_images_are_cleaned(tmp_path, monkeypatch):
     monkeypatch.setattr(pdf_loader, "run_paddle_ocr", fake_ocr)
     settings = AppSettings(image_path=str(pdf), output_dir=str(tmp_path / "out"), use_preprocessing=True)
     with pymupdf.open(str(pdf)) as loaded:
-        tokens, _diagnostics = pdf_loader.render_and_ocr_page(
+        tokens, _diagnostics, _ocr_image = pdf_loader.render_and_ocr_page(
             page=loaded[0],
             page_number=1,
             settings=settings,

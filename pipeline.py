@@ -4,7 +4,7 @@ from time import perf_counter
 from typing import Any
 
 from config.settings import AppSettings
-from adaptive_preprocessing import public_candidate_report, run_adaptive_preprocessing
+from adaptive_preprocessing import public_candidate_report, run_adaptive_preprocessing, run_candidate
 from exporters.json_exporter import (
     prepare_detection_result_for_json,
     rows_to_json,
@@ -23,6 +23,8 @@ from input.pdf_loader import (
     render_and_ocr_page,
     validate_pdf_input,
 )
+from fine_deskew import apply_fine_deskew
+from perspective import run_perspective_correction
 from io_utils.image_io import read_image, save_image
 from layout.header_detector import detect_header_columns
 from layout.row_builder import build_table_rows
@@ -36,6 +38,19 @@ from visualization.drawer import (
 from postprocessing.row_postprocessor import postprocess_rows
 from quality.review_queue import build_review_queue
 from quality.scoring import annotate_rows_with_quality, build_document_quality, build_page_quality
+
+
+# A perspective candidate is only ever kept over an already-usable original
+# when the trial-OCR structural score improvement is large enough to not be
+# noise. The trial score is computed BEFORE fine deskew runs, so a marginal
+# delta here does not reliably predict the final (post-fine-deskew) result --
+# observed empirically: an accepted candidate at a ~5% relative score
+# improvement (280 -> 294) still lost two previously-correct values after the
+# rest of the pipeline ran. Both an absolute and a relative floor are
+# required so a genuinely large improvement (e.g. recovering a lost header
+# entirely) is still accepted regardless of the original's score magnitude.
+PERSPECTIVE_MIN_SCORE_MARGIN_ABSOLUTE = 20.0
+PERSPECTIVE_MIN_SCORE_MARGIN_RELATIVE = 0.15
 
 
 def build_validation_summary(rows: list[Any], postprocessing_metadata: list[dict[str, Any]]) -> dict[str, int]:
@@ -92,16 +107,61 @@ def build_text_direction_summary(tokens: list[Any]) -> dict[str, Any]:
     }
 
 
-def process_tokens_to_rows(tokens: list[Any], settings: AppSettings) -> tuple[dict[str, Any], list[Any], list[dict[str, Any]]]:
+def process_tokens_to_rows(tokens: list[Any], settings: AppSettings) -> tuple[dict[str, Any], list[Any], list[Any], list[dict[str, Any]]]:
     detection_result = detect_header_columns(
         tokens=tokens,
         y_tolerance=settings.y_tolerance,
         min_score=settings.min_match_score,
     )
-    rows = build_table_rows(detection_result)
-    rows, postprocessing_metadata = postprocess_rows(rows)
+    raw_rows = build_table_rows(detection_result)
+    rows, postprocessing_metadata = postprocess_rows(raw_rows)
     rows = annotate_rows_with_quality(rows)
-    return detection_result, rows, postprocessing_metadata
+    return detection_result, raw_rows, rows, postprocessing_metadata
+
+
+def generate_annotated_debug_images(
+    *,
+    image: Any,
+    detection_result: dict[str, Any],
+    rows: list[Any],
+    settings: AppSettings,
+    output_dir: Path,
+) -> dict[str, Path]:
+    """Draw and persist the three basic annotated images against whichever
+    raster the OCR tokens actually came from -- a direct image upload or a
+    rendered PDF page -- so the drawing coordinate space always matches the
+    coordinate space the tokens/rows were built in. Never keyed on the
+    original upload's file extension.
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
+    written: dict[str, Path] = {}
+
+    annotated_columns = draw_detected_columns(
+        image,
+        detection_result,
+        draw_column_bounds=settings.draw_column_bounds,
+    )
+    annotated_columns_path = output_dir / "annotated_columns.png"
+    save_image(annotated_columns_path, annotated_columns)
+    written["annotated_columns"] = annotated_columns_path
+
+    annotated_rows = draw_table_rows(image, rows)
+    annotated_rows_path = output_dir / "annotated_rows.png"
+    save_image(annotated_rows_path, annotated_rows)
+    written["annotated_rows"] = annotated_rows_path
+
+    annotated_all = draw_columns_and_rows(
+        image,
+        detection_result,
+        rows,
+        draw_column_bounds=settings.draw_column_bounds,
+        draw_row_boxes=settings.draw_row_boxes,
+    )
+    annotated_all_path = output_dir / "annotated_columns_and_rows.png"
+    save_image(annotated_all_path, annotated_all)
+    written["annotated_columns_and_rows"] = annotated_all_path
+
+    return written
 
 
 def apply_pdf_row_provenance(
@@ -137,7 +197,7 @@ def safe_page_error(exc: Exception) -> dict[str, Any]:
     return {"code": "pdf_page_processing_failed", "message": str(exc), "details": {"error_type": type(exc).__name__}}
 
 
-def run_pdf_pipeline(settings: AppSettings, ocr=None) -> dict[str, Any]:
+def run_pdf_pipeline(settings: AppSettings, ocr=None, debug_sink: dict[str, Any] | None = None) -> dict[str, Any]:
     output_dir = Path(settings.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     validation = validate_pdf_input(settings.image_path, settings)
@@ -174,6 +234,7 @@ def run_pdf_pipeline(settings: AppSettings, ocr=None) -> dict[str, Any]:
                     page_record["extraction_strategy"] = "none_empty_page"
                     continue
 
+                page_ocr_image = None
                 if page_classification in {"native_text", "mixed_content"}:
                     page_tokens = extract_tokens_from_pdf_page(
                         page=page,
@@ -184,7 +245,7 @@ def run_pdf_pipeline(settings: AppSettings, ocr=None) -> dict[str, Any]:
                     if page_classification == "mixed_content":
                         page_record["warnings"].append("mixed_content_native_text_selected")
                 else:
-                    page_tokens, render_diagnostics = render_and_ocr_page(
+                    page_tokens, render_diagnostics, page_ocr_image = render_and_ocr_page(
                         page=page,
                         page_number=page_number,
                         settings=settings,
@@ -217,7 +278,7 @@ def run_pdf_pipeline(settings: AppSettings, ocr=None) -> dict[str, Any]:
                     page_record["status"] = "skipped_empty"
                     continue
 
-                detection_result, rows, postprocessing_metadata = process_tokens_to_rows(page_tokens, settings)
+                detection_result, raw_rows, rows, postprocessing_metadata = process_tokens_to_rows(page_tokens, settings)
                 page_status = "success" if detection_result.get("found") else "partial"
                 source_type = page_record["extraction_strategy"] or "unknown"
                 evidence = page_info.get("evidence") or {}
@@ -245,6 +306,35 @@ def run_pdf_pipeline(settings: AppSettings, ocr=None) -> dict[str, Any]:
                         "header_detection": prepare_detection_result_for_json(detection_result),
                     }
                 )
+                if page_ocr_image is not None:
+                    page_dir = output_dir / "pdf_pages" / f"page_{page_number:04d}"
+                    if getattr(settings, "save_debug_images", False):
+                        generate_annotated_debug_images(
+                            image=page_ocr_image,
+                            detection_result=detection_result,
+                            rows=rows,
+                            settings=settings,
+                            output_dir=page_dir,
+                        )
+                    if debug_sink is not None:
+                        debug_sink.setdefault("pages", []).append(
+                            {
+                                "page_number": page_number,
+                                "layout_image": page_ocr_image,
+                                "detection_result": detection_result,
+                                "tokens": page_tokens,
+                                "raw_rows": raw_rows,
+                                "final_rows": rows,
+                                "postprocessing_metadata": postprocessing_metadata,
+                                "y_tolerance": settings.y_tolerance,
+                                "min_match_score": settings.min_match_score,
+                                "preprocessing_used": bool(settings.use_preprocessing),
+                                "preprocessing_step": settings.preprocessing_step if settings.use_preprocessing else None,
+                                "ocr_input_path": render_diagnostics.get("ocr_image_path"),
+                                "original_input_path": f"{settings.image_path}#page={page_number}",
+                            }
+                        )
+
                 all_rows.extend(rows)
                 all_postprocessing.extend(postprocessing_metadata)
                 successful_page_count += 1
@@ -308,7 +398,7 @@ def run_pdf_pipeline(settings: AppSettings, ocr=None) -> dict[str, Any]:
     return full_result
 
 
-def run_pipeline(settings: AppSettings, ocr=None) -> dict[str, Any]:
+def run_pipeline(settings: AppSettings, ocr=None, debug_sink: dict[str, Any] | None = None) -> dict[str, Any]:
     output_dir = Path(settings.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -316,12 +406,16 @@ def run_pipeline(settings: AppSettings, ocr=None) -> dict[str, Any]:
 
     file_type = detect_file_type(settings.image_path)
     if file_type == "pdf":
-        return run_pdf_pipeline(settings, ocr=ocr)
+        return run_pdf_pipeline(settings, ocr=ocr, debug_sink=debug_sink)
     is_image = file_type == "image"
 
     image = None
     adaptive_report = None
     adaptive_report_path = None
+    perspective_result = None
+    deskew_result = None
+    deskew_accepted = False
+    pre_deskew_ocr_path = None
     generated_working_images: list[Path] = []
 
     # المسار الذي سيستخدمه OCR فعلياً
@@ -366,13 +460,144 @@ def run_pipeline(settings: AppSettings, ocr=None) -> dict[str, Any]:
             )
 
             ocr_input_path = str(preprocessed_path)
+            pre_deskew_ocr_path = ocr_input_path
             generated_working_images.append(preprocessed_path)
             print(f"OCR will use preprocessed image: {ocr_input_path}")
+
+            if getattr(settings, "perspective_enabled", False):
+                print("Running perspective correction before OCR...")
+                pre_perspective_image = read_image(ocr_input_path)
+                perspective_result = run_perspective_correction(pre_perspective_image, settings=settings)
+                print(
+                    f"Perspective correction status={perspective_result['status']} "
+                    f"method={perspective_result['method']} "
+                    f"rejection_reason={perspective_result['rejection_reason']}"
+                )
+
+                if perspective_result["status"] == "candidate_generated":
+                    candidate_path = preprocessing_dir / "perspective_candidate.png"
+                    save_image(candidate_path, perspective_result["candidate_image"])
+                    generated_working_images.append(candidate_path)
+                    perspective_result["candidate_ocr_attempted"] = True
+
+                    # Candidate safety: a perspective candidate is only ever
+                    # kept if it is demonstrably at least as structurally
+                    # reliable as the pre-perspective image -- never accepted
+                    # on geometry alone. Reuses the same trial-OCR + scoring
+                    # machinery adaptive preprocessing already uses to compare
+                    # candidates, rather than inventing a second scoring model.
+                    original_summary = None
+                    candidate_summary = None
+                    original_error = None
+                    candidate_error = None
+
+                    try:
+                        original_summary = run_candidate(
+                            candidate_id="pre_perspective",
+                            preprocessing_step="pre_perspective",
+                            candidate_order=0,
+                            image_path=ocr_input_path,
+                            settings=settings,
+                            ocr=ocr,
+                        )
+                    except Exception as exc:
+                        original_error = f"{type(exc).__name__}: {exc}"
+
+                    try:
+                        candidate_summary = run_candidate(
+                            candidate_id="perspective_corrected",
+                            preprocessing_step=perspective_result["method"],
+                            candidate_order=1,
+                            image_path=str(candidate_path),
+                            settings=settings,
+                            ocr=ocr,
+                        )
+                    except Exception as exc:
+                        candidate_error = f"{type(exc).__name__}: {exc}"
+
+                    accept_candidate = False
+                    candidate_rejection_reason = None
+
+                    if candidate_error is not None:
+                        candidate_rejection_reason = f"candidate_ocr_failed:{candidate_error}"
+                    elif original_error is not None:
+                        # The pre-perspective image produced nothing usable at
+                        # all but the corrected candidate did -- perspective
+                        # correction clearly helped here, so keep it.
+                        accept_candidate = True
+                    elif original_summary["header_detected"] and not candidate_summary["header_detected"]:
+                        candidate_rejection_reason = "perspective_lost_reliable_header"
+                    else:
+                        required_margin = max(
+                            PERSPECTIVE_MIN_SCORE_MARGIN_ABSOLUTE,
+                            abs(original_summary["score"]) * PERSPECTIVE_MIN_SCORE_MARGIN_RELATIVE,
+                        )
+                        if candidate_summary["score"] >= original_summary["score"] + required_margin:
+                            accept_candidate = True
+                        else:
+                            candidate_rejection_reason = "perspective_not_structurally_better"
+
+                    perspective_result["original_structural_score"] = (
+                        original_summary["score"] if original_summary is not None else None
+                    )
+                    perspective_result["candidate_structural_score"] = (
+                        candidate_summary["score"] if candidate_summary is not None else None
+                    )
+                    perspective_result["candidate_accepted"] = accept_candidate
+                    perspective_result["candidate_rejection_reason"] = candidate_rejection_reason
+
+                    if accept_candidate:
+                        perspective_result["selected_source"] = perspective_result["method"]
+                        perspective_result["final_image"] = perspective_result["candidate_image"]
+                        ocr_input_path = str(candidate_path)
+                        pre_deskew_ocr_path = ocr_input_path
+                        print(
+                            f"Perspective candidate accepted (source={perspective_result['method']}); "
+                            f"OCR will use perspective-corrected image: {ocr_input_path}"
+                        )
+                    else:
+                        perspective_result["selected_source"] = "original"
+                        perspective_result["final_image"] = perspective_result["before_image"]
+                        print(f"Perspective candidate rejected ({candidate_rejection_reason}); keeping original image.")
+
+                if debug_sink is not None:
+                    debug_sink["perspective"] = perspective_result
+
+            if getattr(settings, "fine_deskew_enabled", False):
+                print("Running fine rotational deskew...")
+                pre_deskew_image = read_image(ocr_input_path)
+                deskew_result = apply_fine_deskew(
+                    pre_deskew_image,
+                    min_angle=getattr(settings, "fine_deskew_min_angle", 0.30),
+                    max_angle=getattr(settings, "fine_deskew_max_angle", 15.0),
+                    min_lines=getattr(settings, "fine_deskew_min_lines", 3),
+                    min_absolute_improvement=getattr(settings, "fine_deskew_min_absolute_improvement", 0.50),
+                    min_relative_improvement=getattr(settings, "fine_deskew_min_relative_improvement", 0.30),
+                    target_residual=getattr(settings, "fine_deskew_target_residual", 0.75),
+                )
+                print(
+                    f"Fine deskew status={deskew_result['status']} "
+                    f"estimated_angle={deskew_result['estimated_angle']} "
+                    f"applied_rotation={deskew_result['applied_rotation']} "
+                    f"residual_angle={deskew_result['residual_angle']} "
+                    f"absolute_improvement={deskew_result['absolute_improvement']} "
+                    f"relative_improvement={deskew_result['relative_improvement']} "
+                    f"acceptance_reason={deskew_result['geometric_acceptance_reason']}"
+                )
+                if deskew_result["status"] == "corrected":
+                    deskew_accepted = True
+                    deskewed_path = preprocessing_dir / "fine_deskewed_for_ocr.png"
+                    save_image(deskewed_path, deskew_result["final_image"])
+                    ocr_input_path = str(deskewed_path)
+                    generated_working_images.append(deskewed_path)
+                    print(f"OCR will use fine-deskewed image: {ocr_input_path}")
+                if debug_sink is not None:
+                    debug_sink["fine_deskew"] = deskew_result
 
         else:
             print("Preprocessing disabled. OCR will use original image.")
 
-        if getattr(settings, "save_debug_images", False):
+        if getattr(settings, "save_debug_images", False) or debug_sink is not None:
             print("Reading OCR image for debug annotation...")
             image = read_image(ocr_input_path)
 
@@ -381,14 +606,55 @@ def run_pipeline(settings: AppSettings, ocr=None) -> dict[str, Any]:
 
     if adaptive_report is None:
         print("Loading document as tokens...")
-        tokens = load_document_as_tokens(
-            file_path=ocr_input_path,
-            settings=settings,
-            ocr=ocr,
-        )
+        fallback_attempted = False
+        fallback_succeeded = False
+        deskewed_token_count = None
+        fallback_token_count = None
 
-        if not tokens:
-            raise RuntimeError("No tokens extracted from input file.")
+        if deskew_accepted:
+            # Only the geometrically-accepted case ever attempts a second OCR
+            # pass. Deskew disabled, geometrically rejected, and normal
+            # first-pass success all fall straight through the else branch
+            # below with exactly one OCR call, unchanged from before.
+            try:
+                tokens = load_document_as_tokens(file_path=ocr_input_path, settings=settings, ocr=ocr)
+                if not tokens:
+                    raise RuntimeError("No tokens extracted from input file.")
+                deskewed_token_count = len(tokens)
+            except RuntimeError as deskew_ocr_error:
+                print(
+                    f"OCR on fine-deskewed image failed ({deskew_ocr_error}); "
+                    "retrying once with the pre-deskew image."
+                )
+                deskewed_token_count = 0
+                fallback_attempted = True
+                tokens = load_document_as_tokens(file_path=pre_deskew_ocr_path, settings=settings, ocr=ocr)
+                if not tokens:
+                    raise RuntimeError("No tokens extracted from input file.") from deskew_ocr_error
+                fallback_succeeded = True
+                fallback_token_count = len(tokens)
+                ocr_input_path = pre_deskew_ocr_path
+                if image is not None:
+                    image = pre_deskew_image
+                if deskew_result is not None:
+                    deskew_result["status"] = "ocr_fallback_to_pre_deskew"
+                    deskew_result["final_image"] = pre_deskew_image
+                    deskew_result["deskew_candidate_rejected_by_ocr"] = True
+                print(f"Fallback succeeded: using pre-deskew image with {fallback_token_count} tokens.")
+        else:
+            tokens = load_document_as_tokens(file_path=ocr_input_path, settings=settings, ocr=ocr)
+            if not tokens:
+                raise RuntimeError("No tokens extracted from input file.")
+
+        if deskew_result is not None:
+            if deskewed_token_count is not None:
+                deskew_result["deskewed_token_count"] = deskewed_token_count
+            deskew_result["fallback_token_count"] = fallback_token_count
+            deskew_result["fallback_attempted"] = fallback_attempted
+            deskew_result["fallback_succeeded"] = fallback_succeeded
+            deskew_result["selected_ocr_input"] = ocr_input_path
+            deskew_result["final_deskew_status"] = deskew_result["status"]
+
         for path in generated_working_images:
             try:
                 path.unlink(missing_ok=True)
@@ -416,17 +682,21 @@ def run_pipeline(settings: AppSettings, ocr=None) -> dict[str, Any]:
             print(detection_result["header_line"]["text"])
 
         print("Building table rows...")
-        rows = build_table_rows(detection_result)
+        raw_rows = build_table_rows(detection_result)
 
-        print(f"Rows found: {len(rows)}")
+        print(f"Rows found: {len(raw_rows)}")
 
         print("Postprocessing rows...")
-        rows, postprocessing_metadata = postprocess_rows(rows)
+        rows, postprocessing_metadata = postprocess_rows(raw_rows)
         rows = annotate_rows_with_quality(rows)
         print("Postprocessing finished.")
+        if debug_sink is not None:
+            debug_sink["raw_rows"] = raw_rows
     else:
         print(f"Tokens found: {len(tokens)}")
         print(f"Rows found: {len(rows)}")
+        if debug_sink is not None:
+            debug_sink["raw_rows"] = rows
         rows = annotate_rows_with_quality(rows)
 
     full_result = {
@@ -449,6 +719,49 @@ def run_pipeline(settings: AppSettings, ocr=None) -> dict[str, Any]:
             ),
             "selection_reason": adaptive_report["selected_candidate"].get("selection_reason") if adaptive_report is not None else None,
             "candidate_report_path": str(adaptive_report_path) if adaptive_report_path is not None else None,
+            "perspective_correction": (
+                {
+                    "enabled": True,
+                    "status": perspective_result["status"],
+                    "method": perspective_result["method"],
+                    "rejection_reason": perspective_result["rejection_reason"],
+                    "input_width": perspective_result["input_width"],
+                    "input_height": perspective_result["input_height"],
+                    "candidate_width": perspective_result["candidate_width"],
+                    "candidate_height": perspective_result["candidate_height"],
+                    "geometric_validation": perspective_result["geometric_validation"],
+                    "uvdoc_attempted": perspective_result["uvdoc_attempted"],
+                    "uvdoc_available": perspective_result["uvdoc_available"],
+                    "candidate_ocr_attempted": perspective_result["candidate_ocr_attempted"],
+                    "candidate_accepted": perspective_result["candidate_accepted"],
+                    "candidate_rejection_reason": perspective_result["candidate_rejection_reason"],
+                    "selected_source": perspective_result["selected_source"],
+                    "original_structural_score": perspective_result["original_structural_score"],
+                    "candidate_structural_score": perspective_result["candidate_structural_score"],
+                }
+                if perspective_result is not None
+                else {"enabled": bool(getattr(settings, "perspective_enabled", False))}
+            ),
+            "fine_deskew": (
+                {
+                    "enabled": True,
+                    "status": deskew_result["status"],
+                    "estimated_angle": deskew_result["estimated_angle"],
+                    "applied_rotation": deskew_result["applied_rotation"],
+                    "residual_angle": deskew_result["residual_angle"],
+                    "accepted_line_count": deskew_result["accepted_line_count"],
+                    "correction_applied": deskew_result["correction_applied"],
+                    "correction_accepted": deskew_result["correction_accepted"],
+                    "absolute_improvement": deskew_result["absolute_improvement"],
+                    "relative_improvement": deskew_result["relative_improvement"],
+                    "geometric_acceptance_reason": deskew_result["geometric_acceptance_reason"],
+                    "fallback_attempted": deskew_result["fallback_attempted"],
+                    "fallback_succeeded": deskew_result["fallback_succeeded"],
+                    "deskew_candidate_rejected_by_ocr": deskew_result["deskew_candidate_rejected_by_ocr"],
+                }
+                if deskew_result is not None
+                else {"enabled": bool(getattr(settings, "fine_deskew_enabled", False))}
+            ),
         },
         "header_detection": prepare_detection_result_for_json(detection_result),
         "text_direction_summary": build_text_direction_summary(tokens),
@@ -462,6 +775,24 @@ def run_pipeline(settings: AppSettings, ocr=None) -> dict[str, Any]:
     }
     full_result["document_quality"] = build_document_quality(full_result)
     full_result["review_queue"] = build_review_queue(full_result)
+
+    if debug_sink is not None:
+        debug_sink.update(
+            {
+                "ocr_input_path": ocr_input_path,
+                "original_input_path": original_input_path,
+                "layout_image": image,
+                "tokens": tokens,
+                "detection_result": detection_result,
+                "postprocessing_metadata": postprocessing_metadata,
+                "final_rows": rows,
+                "y_tolerance": settings.y_tolerance,
+                "min_match_score": settings.min_match_score,
+                "preprocessing_step": full_result.get("preprocessing_step"),
+                "preprocessing_used": full_result.get("preprocessing_used"),
+            }
+        )
+
     result_json_path = output_dir / "table_rows_result.json"
     result_json_path.write_text(
         json.dumps(full_result, ensure_ascii=False, indent=2),
@@ -483,34 +814,18 @@ def run_pipeline(settings: AppSettings, ocr=None) -> dict[str, Any]:
     )
     print(f"Saved HTML table to: {html_path}")
 
-    if is_image and image is not None and getattr(settings, "save_debug_images", False):
-        annotated_columns = draw_detected_columns(
-            image,
-            detection_result,
-            draw_column_bounds=settings.draw_column_bounds,
+    if image is not None and getattr(settings, "save_debug_images", False):
+        written = generate_annotated_debug_images(
+            image=image,
+            detection_result=detection_result,
+            rows=rows,
+            settings=settings,
+            output_dir=output_dir,
         )
-        annotated_columns_path = output_dir / "annotated_columns.png"
-        save_image(annotated_columns_path, annotated_columns)
-        print(f"Saved annotated columns image to: {annotated_columns_path}")
-
-        annotated_rows = draw_table_rows(image, rows)
-        annotated_rows_path = output_dir / "annotated_rows.png"
-        save_image(annotated_rows_path, annotated_rows)
-        print(f"Saved annotated rows image to: {annotated_rows_path}")
-
-        annotated_all = draw_columns_and_rows(
-            image,
-            detection_result,
-            rows,
-            draw_column_bounds=settings.draw_column_bounds,
-            draw_row_boxes=settings.draw_row_boxes,
-        )
-        annotated_all_path = output_dir / "annotated_columns_and_rows.png"
-        save_image(annotated_all_path, annotated_all)
-        print(f"Saved combined annotated image to: {annotated_all_path}")
-
+        for label, path in written.items():
+            print(f"Saved {label.replace('_', ' ')} image to: {path}")
     else:
-        print("Skipped annotated images because debug image saving is disabled or input file is not an image.")
+        print("Skipped annotated images because debug image saving is disabled or no OCR raster image is available.")
 
     print("\nDetected rows preview:")
 

@@ -35,6 +35,7 @@ def _map_test(row: dict[str, Any]) -> dict[str, Any]:
         "original_test_name": validation.get("raw_test_name") or row.get("test_name_raw") or (row.get("cells") or {}).get("test_name"),
         "canonical_name": validation.get("canonical_name") or row.get("canonical_name"),
         "test_code": validation.get("test_code"),
+        "kbs_test_id": validation.get("kbs_test_id"),
         "value": {
             "raw": result.get("raw"),
             "normalized": result.get("normalized_text"),

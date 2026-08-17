@@ -83,7 +83,7 @@ def test_app_imports_openapi_generates_and_no_ocr_initialization():
 
 def test_startup_validates_profiles_and_required_routes_exist():
     status, failures = check_api_runtime()
-    route_paths = {getattr(route, "path", "") for route in app.routes}
+    route_paths = set(app.openapi()["paths"])
 
     assert status == "PASS", failures
     assert {"/health", "/api/v1/health/ready", "/api/v1/info", "/api/v1/ocr/analyze", "/api/v1/response-profiles"} <= route_paths
@@ -198,7 +198,7 @@ def test_pdf_page_count_render_limits_malformed_and_native_without_ocr(tmp_path,
     def no_ocr(*args, **kwargs):
         raise AssertionError("PaddleOCR should not initialize for native PDF")
 
-    def fake_pipeline(settings, ocr=None):
+    def fake_pipeline(settings, ocr=None, debug_sink=None):
         assert ocr is None
         return fake_internal_result(document_type="pdf", input_type="pdf", classification="native_text", pages=[{"page_number": 1, "status": "success", "classification": "native_text"}])
 

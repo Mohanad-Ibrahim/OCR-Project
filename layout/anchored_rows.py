@@ -13,8 +13,23 @@ STRUCTURED_FIELDS = ["result_value", "reference_range", "unit", "flag"]
 BLOCKED_ROLES = {"section_heading", "comment", "narrative", "footer", "noise"}
 ALIGNMENT_WARNINGS = ["multi_row_token_detected", "field_alignment_suspected"]
 AMBIGUOUS_WARNINGS = ["ambiguous_row_assignment", "field_alignment_suspected"]
+MONOTONIC_WARNINGS = ["monotonic_order_violation", "field_alignment_suspected"]
 CALIBRATION_MIN_CONFIDENCE = 0.5
 MIN_CALIBRATION_PAIRS = 2
+
+# A calibrated per-column Y offset that approaches a full row spacing is not
+# a real "this column sits N pixels below the test name" calibration — it is
+# evidence that most of the calibration tokens actually belong to the next
+# physical row. Reject the estimate rather than use it to shift every
+# anchor's window into its neighbor's territory (the mechanism behind the
+# observed one-row field shifts).
+#
+# 0.50 was chosen empirically: the largest legitimate per-column offset seen
+# (a genuine "this field sits below the test-name baseline" layout, covered
+# by tests/unit/test_ocr0062_column_alignment.py's cbc03_shifted_rows fixture)
+# has ratio 0.468. The smallest confirmed one-row-shift bug reproduced from a
+# real report (en_p03's flag column) has ratio 0.532. 0.50 sits between them.
+ONE_ROW_SHIFT_REJECT_RATIO = 0.50
 
 
 def ordered_unique(values: list[Any]) -> list[Any]:
@@ -264,17 +279,33 @@ def estimate_column_alignment(
     for field_name in STRUCTURED_FIELDS:
         values = grouped[field_name]
         if len(values) >= MIN_CALIBRATION_PAIRS:
-            result[field_name] = {
-                "estimated_offset_y": round(float(median(values)), 4),
-                "calibration_pair_count": len(values),
-                "fallback_used": False,
-            }
+            candidate_offset = float(median(values))
+            suspected_shift = abs(candidate_offset) >= spacing * ONE_ROW_SHIFT_REJECT_RATIO
+            if suspected_shift:
+                result[field_name] = {
+                    "estimated_offset_y": 0.0,
+                    "calibration_pair_count": len(values),
+                    "fallback_used": True,
+                    "suspected_one_row_shift": True,
+                    "rejected_offset_y": round(candidate_offset, 4),
+                }
+            else:
+                result[field_name] = {
+                    "estimated_offset_y": round(candidate_offset, 4),
+                    "calibration_pair_count": len(values),
+                    "fallback_used": False,
+                    "suspected_one_row_shift": False,
+                    "rejected_offset_y": None,
+                }
         else:
             result[field_name] = {
                 "estimated_offset_y": 0.0,
                 "calibration_pair_count": len(values),
                 "fallback_used": True,
+                "suspected_one_row_shift": False,
+                "rejected_offset_y": None,
             }
+        result[field_name]["row_spacing_estimate"] = round(spacing, 4)
     return result
 
 
@@ -304,6 +335,17 @@ def best_anchor_for_field_token(
     anchors: list[dict[str, Any]],
     column_alignment: dict[str, dict[str, Any]],
 ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    row_spacing_estimate = float(anchors[0].get("row_spacing_estimate") or 1.0) if anchors else 1.0
+    calibrated_offset = float((column_alignment.get(field_name) or {}).get("estimated_offset_y", 0.0))
+    base_diagnostic = {
+        "field": field_name,
+        "token_id": None,
+        "token_text": token.get("text"),
+        "original_line_id": token.get("line_id"),
+        "token_center_y": round(float(token.get("cy", 0.0)), 4),
+        "calibrated_offset_y": calibrated_offset,
+    }
+
     scored = []
     for anchor in anchors:
         window = field_window(anchor, field_name, anchors, column_alignment)
@@ -312,6 +354,7 @@ def best_anchor_for_field_token(
         distance = abs(float(token.get("cy", 0.0)) - float(window["expected_center_y"]))
         if overlap <= 0 and not center_inside:
             continue
+        assignment_score = round(overlap - (distance / max(1.0, row_spacing_estimate)) * 0.5, 4)
         scored.append(
             {
                 "anchor": anchor,
@@ -319,27 +362,41 @@ def best_anchor_for_field_token(
                 "overlap_ratio": round(overlap, 4),
                 "center_inside_window": center_inside,
                 "distance_to_expected_center": round(distance, 4),
+                "assignment_score": assignment_score,
                 "score_key": (-overlap, -int(center_inside), distance, int(anchor["anchor_order"])),
             }
         )
 
     if not scored:
-        return None, {"assignment_status": "unassigned_no_geometric_owner", "candidate_scores": []}
+        return None, {
+            **base_diagnostic,
+            "assignment_status": "unassigned",
+            "rejection_reason": "no_geometric_owner",
+            "selected_anchor_id": None,
+            "row_band": None,
+            "assignment_score": None,
+            "candidate_scores": [],
+        }
 
     scored = sorted(scored, key=lambda item: item["score_key"])
     best = scored[0]
     diagnostic = {
-        "field": field_name,
+        **base_diagnostic,
         "selected_anchor_id": best["anchor"]["anchor_id"],
         "distance_to_expected_center": best["distance_to_expected_center"],
         "overlap_ratio": best["overlap_ratio"],
+        "assignment_score": best["assignment_score"],
+        "row_band": dict(best["window"]),
         "assignment_status": "trusted",
+        "rejection_reason": None,
         "candidate_scores": [
             {
                 "anchor_id": item["anchor"]["anchor_id"],
                 "distance_to_expected_center": item["distance_to_expected_center"],
                 "overlap_ratio": item["overlap_ratio"],
                 "center_inside_window": item["center_inside_window"],
+                "assignment_score": item["assignment_score"],
+                "row_band": dict(item["window"]),
             }
             for item in scored[:3]
         ],
@@ -350,6 +407,7 @@ def best_anchor_for_field_token(
         overlap_delta = abs(best["overlap_ratio"] - second["overlap_ratio"])
         if best["overlap_ratio"] > 0 and second["overlap_ratio"] > 0 and distance_delta <= max(1.0, token_height(token) * 0.2) and overlap_delta <= 0.05:
             diagnostic["assignment_status"] = "ambiguous"
+            diagnostic["rejection_reason"] = "ambiguous_row_assignment"
             diagnostic["ambiguous_anchor_ids"] = [best["anchor"]["anchor_id"], second["anchor"]["anchor_id"]]
             return None, diagnostic
     return best["anchor"], diagnostic
@@ -402,25 +460,66 @@ def apply_multi_row_evidence_to_anchors(candidates: list[TableLineCandidate], an
     return count
 
 
-def add_ambiguous_evidence(anchors: list[dict[str, Any]], token: dict[str, Any], field_name: str, diagnostic: dict[str, Any]) -> None:
+def add_field_rejection_evidence(
+    anchors: list[dict[str, Any]],
+    token: dict[str, Any],
+    field_name: str,
+    diagnostic: dict[str, Any],
+    anchor_ids: list[str],
+    warnings: list[str],
+) -> None:
     evidence = {
         "token_id": source_token_id(token, field_name),
         "field": field_name,
         "text": token.get("text"),
         "bbox": token.get("bbox"),
         "confidence": token.get("confidence"),
-        "assignment_status": "ambiguous_row_assignment",
+        "assignment_status": diagnostic.get("assignment_status"),
+        "rejection_reason": diagnostic.get("rejection_reason"),
         "candidate_scores": diagnostic.get("candidate_scores", []),
-        "warnings": list(AMBIGUOUS_WARNINGS),
+        "warnings": list(warnings),
     }
-    ambiguous_ids = set(diagnostic.get("ambiguous_anchor_ids") or [])
+    target_ids = set(anchor_ids)
     for anchor in anchors:
-        if anchor["anchor_id"] not in ambiguous_ids:
+        if anchor["anchor_id"] not in target_ids:
             continue
         candidate = anchor["candidate"]
-        candidate.merge_metadata["alignment_warnings"] = ordered_unique(list(candidate.merge_metadata.get("alignment_warnings") or []) + AMBIGUOUS_WARNINGS)
+        candidate.merge_metadata["alignment_warnings"] = ordered_unique(list(candidate.merge_metadata.get("alignment_warnings") or []) + warnings)
         candidate.merge_metadata.setdefault("ambiguous_field_evidence", [])
         candidate.merge_metadata["ambiguous_field_evidence"] = ordered_unique(list(candidate.merge_metadata["ambiguous_field_evidence"]) + [evidence])
+
+
+def add_ambiguous_evidence(anchors: list[dict[str, Any]], token: dict[str, Any], field_name: str, diagnostic: dict[str, Any]) -> None:
+    add_field_rejection_evidence(
+        anchors,
+        token,
+        field_name,
+        diagnostic,
+        diagnostic.get("ambiguous_anchor_ids") or [],
+        AMBIGUOUS_WARNINGS,
+    )
+
+
+def add_monotonic_violation_evidence(anchors: list[dict[str, Any]], token: dict[str, Any], field_name: str, diagnostic: dict[str, Any], anchor_id: str) -> None:
+    add_field_rejection_evidence(anchors, token, field_name, diagnostic, [anchor_id], MONOTONIC_WARNINGS)
+
+
+def enforce_monotonic_field_order(provisional_assignments: list[dict[str, Any]]) -> None:
+    by_field: dict[str, list[dict[str, Any]]] = {}
+    for item in provisional_assignments:
+        by_field.setdefault(item["field_name"], []).append(item)
+
+    for items in by_field.values():
+        ordered = sorted(items, key=lambda item: float(item["token"].get("cy", 0.0)))
+        max_order_so_far = -1
+        for item in ordered:
+            anchor_order = int(item["anchor"]["anchor_order"])
+            if anchor_order < max_order_so_far:
+                item["rejected"] = True
+                item["diagnostic"]["assignment_status"] = "rejected"
+                item["diagnostic"]["rejection_reason"] = "monotonic_order_violation"
+                continue
+            max_order_so_far = anchor_order
 
 
 def clear_anchor_structured_fields(anchors: list[dict[str, Any]]) -> None:
@@ -448,6 +547,8 @@ def apply_anchored_row_reconstruction(candidates: list[TableLineCandidate]) -> d
     assigned_token_ids = []
     assignment_diagnostics = []
     ambiguous_assignment_count = 0
+    monotonic_violation_count = 0
+    provisional_assignments = []
 
     for field_name, token in structured_tokens:
         anchor, diagnostic = best_anchor_for_field_token(field_name, token, anchors, column_alignment)
@@ -462,6 +563,31 @@ def apply_anchored_row_reconstruction(candidates: list[TableLineCandidate]) -> d
             add_ambiguous_evidence(anchors, token, field_name, diagnostic)
             continue
         if anchor is None:
+            continue
+        provisional_assignments.append(
+            {
+                "field_name": field_name,
+                "token": token,
+                "anchor": anchor,
+                "diagnostic": diagnostic,
+                "rejected": False,
+            }
+        )
+
+    # Requirement 9: a field's tokens must preserve monotonic top-to-bottom
+    # anchor order. A token assigned to an earlier anchor than a token above
+    # it (by cy) is evidence the calibrated window mis-owns it — reject that
+    # single token rather than trusting a geometrically inconsistent order.
+    enforce_monotonic_field_order(provisional_assignments)
+
+    for item in provisional_assignments:
+        field_name = item["field_name"]
+        token = item["token"]
+        anchor = item["anchor"]
+        diagnostic = item["diagnostic"]
+        if item["rejected"]:
+            monotonic_violation_count += 1
+            add_monotonic_violation_evidence(anchors, token, field_name, diagnostic, anchor["anchor_id"])
             continue
         candidate = anchor["candidate"]
         candidate.cell_tokens.setdefault(field_name, [])
@@ -520,6 +646,7 @@ def apply_anchored_row_reconstruction(candidates: list[TableLineCandidate]) -> d
         "multi_row_evidence_count": len(all_candidate_evidence(candidates)),
         "prevented_cross_row_assignment_count": evidence_assignment_count,
         "ambiguous_assignment_count": ambiguous_assignment_count,
+        "monotonic_violation_count": monotonic_violation_count,
         "ignored_noise_token_count": len(ignored_noise_tokens),
         "ignored_noise_tokens": ignored_noise_tokens,
         "column_alignment": column_alignment,

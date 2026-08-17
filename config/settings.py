@@ -21,6 +21,23 @@ class AppSettings:
     draw_row_boxes: bool = True
     save_debug_images: bool = field(default_factory=lambda: env_bool("SAVE_DEBUG_IMAGES", False))
 
+    fine_deskew_enabled: bool = field(default_factory=lambda: env_bool("OCR_FINE_DESKEW_ENABLED", False))
+    fine_deskew_min_angle: float = field(default_factory=lambda: float(os.getenv("OCR_FINE_DESKEW_MIN_ANGLE", "0.30")))
+    fine_deskew_max_angle: float = field(default_factory=lambda: float(os.getenv("OCR_FINE_DESKEW_MAX_ANGLE", "15.0")))
+    fine_deskew_min_lines: int = field(default_factory=lambda: int(os.getenv("OCR_FINE_DESKEW_MIN_LINES", "3")))
+    fine_deskew_min_absolute_improvement: float = field(
+        default_factory=lambda: float(os.getenv("OCR_FINE_DESKEW_MIN_ABSOLUTE_IMPROVEMENT", "0.50"))
+    )
+    fine_deskew_min_relative_improvement: float = field(
+        default_factory=lambda: float(os.getenv("OCR_FINE_DESKEW_MIN_RELATIVE_IMPROVEMENT", "0.30"))
+    )
+    fine_deskew_target_residual: float = field(
+        default_factory=lambda: float(os.getenv("OCR_FINE_DESKEW_TARGET_RESIDUAL", "0.75"))
+    )
+
+    perspective_enabled: bool = field(default_factory=lambda: env_bool("OCR_PERSPECTIVE_ENABLED", False))
+    perspective_use_uvdoc: bool = field(default_factory=lambda: env_bool("OCR_PERSPECTIVE_USE_UVDOC", False))
+
     use_preprocessing: bool = True
     preprocessing_step: str = "enhanced"
     adaptive_preprocessing_candidate_steps: tuple[str, ...] = (

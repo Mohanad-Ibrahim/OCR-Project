@@ -530,6 +530,7 @@ def validate_row_fields(
         "raw_test_name": original_cells.get("test_name"),
         "canonical_name": test_meta.get("canonical_name"),
         "test_code": test_meta.get("test_code"),
+        "kbs_test_id": test_meta.get("kbs_test_id"),
         "normalization_status": test_meta.get("normalization_status"),
         "result": result,
         "reference_range": reference,

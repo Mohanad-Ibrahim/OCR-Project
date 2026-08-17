@@ -4,17 +4,28 @@ from pathlib import Path
 
 import pytest
 
-from core.models import RawTableRow
 from medical_registry.loader import (
     MedicalRegistryValidationError,
     build_medical_registry,
     get_default_registry,
 )
 from postprocessing.normalizers import normalize_lab_test_name
-from postprocessing.row_postprocessor import postprocess_rows
 
 
-BASELINE = Path("manual_baseline_output") / "20260719_003800_3b7c7e52"
+# OCR and KBS are sibling services in this monorepo; the KBS test catalog is read
+# directly as data (not imported as a KBS module) so this cross-catalog check has no
+# runtime dependency on KBS's own Python environment.
+KBS_KNOWLEDGE_BASE = Path(__file__).resolve().parents[3] / "kbs" / "knowledge_base"
+
+
+def _kbs_test_ids():
+    ids = set()
+    for filename in ("tests.json", "liver_tests.json"):
+        path = KBS_KNOWLEDGE_BASE / filename
+        if not path.exists():
+            pytest.skip(f"KBS knowledge base not available at {path}")
+        ids.update(json.loads(path.read_text(encoding="utf-8")))
+    return ids
 
 
 def minimal_registry(test_overrides=None):
@@ -161,56 +172,64 @@ def test_default_registry_is_cached():
     assert get_default_registry() is get_default_registry()
 
 
-def make_row(row_id, cells, raw_text=None, confidence=0.99):
-    return RawTableRow(
-        row_id=row_id,
-        line_id=row_id,
-        raw_text=raw_text or " ".join(str(value) for value in cells.values() if value),
-        bbox=[0, 0, 1, 1],
-        avg_confidence=confidence,
-        cells=cells,
-        cell_tokens={key: [] for key in cells},
-    )
+# -- kbs_test_id contract: every populated OCR kbs_test_id is a real KBS analyte ----
+#
+# Background: OCR's medical_registry cross-references its own tests against KBS's
+# canonical analyte IDs (kbs_test_id) so a downstream consumer (Laravel) can forward
+# OCR's already-resolved identity to KBS as a hint. If a kbs_test_id were ever wrong,
+# stale, or duplicated, Laravel would forward a hint that KBS's own catalog-existence
+# check would reject outright (see kbs/core/observations.py::resolve_analyte_identity),
+# silently defeating the hint mechanism for that analyte. These tests catch that class
+# of error at the source instead of at first live use.
 
-
-def rows_from_baseline(document_id):
-    path = BASELINE / document_id / "extracted_result.json"
-    if not path.exists():
-        pytest.skip(f"OCR-002 baseline output not available: {path}")
-
-    data = json.loads(path.read_text(encoding="utf-8"))
-    metadata_by_row_id = {item["row_id"]: item for item in data.get("postprocessing", [])}
-    rows = []
-    for row in data["rows"]:
-        meta = metadata_by_row_id[row["row_id"]]
-        rows.append(
-            make_row(
-                row["row_id"],
-                dict(meta["original_cells"]),
-                raw_text=row["raw_text"],
-                confidence=row.get("avg_confidence"),
-            )
+def test_every_populated_kbs_test_id_exists_in_the_kbs_catalog():
+    kbs_ids = _kbs_test_ids()
+    registry = get_default_registry()
+    for test in registry.enabled_tests:
+        if test.kbs_test_id is None:
+            continue
+        assert test.kbs_test_id in kbs_ids, (
+            f"{test.test_code}: kbs_test_id {test.kbs_test_id!r} is not a real KBS analyte id"
         )
-    return rows
 
 
-def test_baseline_cbc01_registry_alias_regressions():
-    processed, metadata = postprocess_rows(rows_from_baseline("cbc_01"))
-    names = [row.cells["test_name"] for row in processed]
+def test_kbs_test_id_mapping_is_one_to_one_no_two_ocr_tests_share_one_kbs_id():
+    registry = get_default_registry()
+    seen = {}
+    for test in registry.enabled_tests:
+        if test.kbs_test_id is None:
+            continue
+        assert test.kbs_test_id not in seen, (
+            f"kbs_test_id {test.kbs_test_id!r} is claimed by both "
+            f"{seen[test.kbs_test_id]!r} and {test.test_code!r}"
+        )
+        seen[test.kbs_test_id] = test.test_code
 
-    assert "Red Blood Cells" in names
-    assert "White Blood Cells / Leukocytes" in names
-    assert "Mean Corpuscular Hemoglobin Concentration" in names
-    assert "Red Cell Distribution Width (Coefficient of Variation)" in names
-    assert any(item["rejected"] and item["original_cells"].get("test_name") == "MORPHOLOGICAL EVALUATION" for item in metadata)
+
+def test_wbc_and_rbc_kbs_test_ids_are_exactly_wbc_and_rbc():
+    # The specific mapping the report #35 regression depends on end to end.
+    registry = get_default_registry()
+    by_code = registry.indexes.by_test_code
+    assert by_code["CBC_WBC"].kbs_test_id == "wbc"
+    assert by_code["CBC_RBC"].kbs_test_id == "rbc"
 
 
-def test_baseline_cbc03_compact_alias_regressions_without_fabrication():
-    processed, _ = postprocess_rows(rows_from_baseline("cbc_03"))
-    names = [row.cells["test_name"] for row in processed]
+@pytest.mark.parametrize(
+    ("raw_name", "unit_text", "expected_kbs_test_id"),
+    [
+        ("WBC Count", "*10^3/uL", "wbc"),
+        ("RBC Count", "*10^6/uL", "rbc"),
+        ("Lymphocytes", "%", "lymphocytes_percent"),
+    ],
+)
+def test_kbs_test_id_is_populated_for_the_real_report_35_regressions(raw_name, unit_text, expected_kbs_test_id):
+    _, meta = normalize_lab_test_name(raw_name, unit_text=unit_text)
+    assert meta["kbs_test_id"] == expected_kbs_test_id
 
-    assert "Red Blood Cells" in names
-    assert "White Blood Cells / Leukocytes" in names
-    assert "Mean Corpuscular Volume" not in names
-    assert "Mean Corpuscular Hemoglobin" not in names
-    assert "Platelets" not in names
+
+def test_kbs_test_id_is_none_when_a_row_is_rejected_or_unresolved():
+    # A label that cannot be resolved to any registry test must never carry a stale
+    # or fabricated kbs_test_id forward.
+    _, meta = normalize_lab_test_name("Definitely Not A Real Lab Test Xyzzy")
+    assert meta["normalization_status"] == "unresolved"
+    assert meta["kbs_test_id"] is None

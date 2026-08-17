@@ -26,6 +26,7 @@ REQUIRED_ROUTES = {
 REQUIRED_ENV_KEYS = {
     "API_HOST",
     "API_PORT",
+    "OCR_DEVICE",
     "API_MAX_UPLOAD_BYTES",
     "API_MAX_PDF_PAGES",
     "API_REQUEST_TIMEOUT_SECONDS",
@@ -42,7 +43,7 @@ def check_api_runtime() -> tuple[str, list[str]]:
     from ocr.model_provider import model_provider_diagnostics
 
     schema = app.openapi()
-    route_paths = {getattr(route, "path", "") for route in app.routes}
+    route_paths = set(schema.get("paths", {}))
     missing_routes = sorted(REQUIRED_ROUTES - route_paths)
     if missing_routes:
         failures.append(f"missing routes: {', '.join(missing_routes)}")

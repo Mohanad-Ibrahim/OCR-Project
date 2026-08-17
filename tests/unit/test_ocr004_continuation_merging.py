@@ -1,15 +1,9 @@
-import json
-from pathlib import Path
-
 import pytest
 
 from core.models import OCRLine, OCRToken
 from layout.row_builder import build_line_candidate, build_table_rows, merge_continuation_candidates
 from postprocessing.row_postprocessor import postprocess_rows
 from postprocessing.row_roles import classify_row_role
-
-
-BASELINE = Path("manual_baseline_output") / "20260719_184709_b9510cde"
 
 
 def token(text, x1, y1, x2, y2, confidence=0.99):
@@ -286,75 +280,6 @@ def test_split_section_heading_remains_rejected(first_text, second_text):
     assert rows == []
 
 
-def load_baseline_detection(document_id):
-    path = BASELINE / document_id / "extracted_result.json"
-    if not path.exists():
-        pytest.skip(f"OCR-003.1 baseline output not available: {path}")
-    data = json.loads(path.read_text(encoding="utf-8"))
-    header = data["header_detection"]
-    lines = []
-    for item in header["lines"]:
-        lines.append(
-            OCRLine(
-                line_id=item["line_id"],
-                text=item["text"],
-                tokens=[
-                    OCRToken(
-                        text=token_item["text"],
-                        bbox=token_item["bbox"],
-                        confidence=token_item.get("confidence"),
-                        cx=token_item["cx"],
-                        cy=token_item["cy"],
-                    )
-                    for token_item in item["tokens"]
-                ],
-                bbox=item["bbox"],
-                avg_confidence=item.get("avg_confidence"),
-                cy=item["cy"],
-            )
-        )
-    return {
-        "found": True,
-        "columns": header["columns"],
-        "header_line": header["header_line"],
-        "lines": lines,
-    }
-
-
-def test_baseline_cbc01_continuations_merge_from_physical_lines():
-    rows = build_table_rows(load_baseline_detection("cbc_01"))
-    processed, metadata = postprocess_rows(rows)
-    names = [row.cells["test_name"] for row in processed]
-    raw_names = [item["corrections"]["test_name"]["raw_value"] for item in metadata if not item.get("rejected")]
-
-    assert len(processed) == 14
-    assert "Mean Corpuscular Hemoglobin Concentration" in names
-    assert "Red Cell Distribution Width (Coefficient of Variation)" in names
-    assert "MCHC(MEAN CELL HB CONCENTRATION)" in raw_names
-    assert "RDW(RED CELL DISTRIBUTION WIDTH)" in raw_names
-    assert "CONCENTRATION)" not in raw_names
-    assert "WIDTH)" not in raw_names
-    assert any(item["rejected"] and item["original_cells"].get("test_name") == "MORPHOLOGICAL EVALUATION" for item in metadata)
-
-
-def test_baseline_cbc02_split_headings_rejected_and_counts_preserved():
-    rows = build_table_rows(load_baseline_detection("cbc_02"))
-    processed, metadata = postprocess_rows(rows)
-    names = [row.cells["test_name"] for row in processed]
-
-    assert len(processed) == 16
-    assert "Comments" not in names
-    for expected in [
-        "Absolute Neutrophil Count",
-        "Absolute Lymphocyte Count",
-        "Absolute Monocyte Count",
-        "Absolute Eosinophil Count",
-        "Absolute Basophil Count",
-    ]:
-        assert expected in names
-    assert all("DIFFERENTIAL LEUCOCYTE" not in str(item.get("original_cells")) for item in metadata if not item.get("rejected"))
-
-
 @pytest.mark.parametrize(
     "heading",
     [
@@ -450,3 +375,123 @@ def test_punctuation_noise_and_comments_remain_rejected_after_compact_heading_fi
     )
 
     assert rows == []
+
+
+# ---------------------------------------------------------------------------
+# Geometry + structured-row evidence table-end boundary (shared for
+# image/PDF input, never a hardcoded phrase list).
+# ---------------------------------------------------------------------------
+
+def test_novel_footer_text_beyond_boundary_is_not_merged_into_last_row():
+    # "Synthetic data disclaimer text" is not in any known comment/narrative/
+    # section-heading phrase list, so the *old* purely phrase-based
+    # continuation guard would have let it glue onto ALBUMIN's test name.
+    # It sits well beyond the table's real end boundary (last structured row
+    # y_bottom=112, margin=24 -> boundary=136), unlike a genuine wrapped
+    # test-name continuation which sits immediately below.
+    rows = build_table_rows(
+        detection(
+            [
+                data_line(1, "ALBUMIN", result="3.8", reference="3.5 to 5.0", unit_text="g/dl"),
+                continuation_line(2, "Synthetic data disclaimer text", y=170),
+            ]
+        )
+    )
+
+    assert len(rows) == 1
+    assert rows[0].cells["test_name"] == "ALBUMIN"
+    assert rows[0].merge_metadata["was_merged"] is False
+
+
+def test_novel_footer_text_beyond_boundary_does_not_become_its_own_row():
+    rows = build_table_rows(
+        detection(
+            [
+                data_line(1, "ALBUMIN", result="3.8", reference="3.5 to 5.0", unit_text="g/dl"),
+                continuation_line(2, "Synthetic data disclaimer text", y=170),
+            ]
+        )
+    )
+
+    assert [row.cells["test_name"] for row in rows] == ["ALBUMIN"]
+
+
+def test_footer_exclusion_reason_is_geometric_not_a_phrase_match():
+    # The broad geometric table-end guard runs before the continuation-merge
+    # classification, so any candidate beyond the boundary is reported as
+    # "outside_table_region" -- one consistent geometric reason, regardless
+    # of whether it would also have failed the narrower local vertical-gap
+    # check inside classify_continuation_candidate().
+    source = detection(
+        [
+            data_line(1, "ALBUMIN", result="3.8", reference="3.5 to 5.0", unit_text="g/dl"),
+            continuation_line(2, "Synthetic data disclaimer text", y=170),
+        ]
+    )
+    build_table_rows(source)
+
+    reasons = [
+        item["reason"]
+        for item in source["row_reconstruction"]["rejected_continuation_candidates"]
+        if item["raw_text"] == "Synthetic data disclaimer text"
+    ]
+    assert reasons == ["outside_table_region"]
+    assert source["row_reconstruction"]["table_end_boundary"] == pytest.approx(136.0)
+
+
+def test_table_end_boundary_rejects_footer_too_close_to_a_weak_trailing_row():
+    # CALCIUM only has a reference range (one structured field): it does not
+    # extend the table-end boundary set by ALBUMIN's full structured evidence,
+    # but it is itself still within that boundary, so it is accepted as its
+    # own row and becomes the *immediately preceding* row for the footer that
+    # follows. The footer sits close enough below CALCIUM to satisfy the
+    # local vertical-gap check (13px, well inside its 24px allowance) -- only
+    # the table-wide structured-evidence boundary (anchored to ALBUMIN, the
+    # last row with strong evidence) still catches it. This proves the new
+    # boundary adds real coverage beyond the pre-existing local gap check,
+    # not just a redundant duplicate of it.
+    source = detection(
+        [
+            data_line(1, "ALBUMIN", result="3.8", reference="3.5 to 5.0", unit_text="g/dl", y=100),
+            line(2, [token("CALCIUM", 40, 120, 180, 132), token("8.5 to 10.5", 390, 120, 520, 132)]),
+            continuation_line(3, "Synthetic data disclaimer text", y=145),
+        ]
+    )
+    rows = build_table_rows(source)
+
+    assert [row.cells["test_name"] for row in rows] == ["ALBUMIN", "CALCIUM"]
+
+    reasons = [
+        item["reason"]
+        for item in source["row_reconstruction"]["rejected_continuation_candidates"]
+        if item["raw_text"] == "Synthetic data disclaimer text"
+    ]
+    assert reasons == ["outside_table_region"]
+    assert source["row_reconstruction"]["table_end_boundary"] == pytest.approx(136.0)
+
+
+def test_wrapped_continuation_immediately_below_boundary_still_merges():
+    # A genuine multi-line test name wraps onto the very next physical line
+    # and must not be caught by the same geometric guard that blocks a
+    # distant footer.
+    rows = build_table_rows(
+        detection(
+            [
+                data_line(1, "VERY LONG TEST", result="3.8", reference="3.5 to 5.0", unit_text="g/dl"),
+                continuation_line(2, "NAME CONTINUED", y=118),
+            ]
+        )
+    )
+
+    assert len(rows) == 1
+    assert rows[0].cells["test_name"] == "VERY LONG TEST NAME CONTINUED"
+    assert rows[0].merge_metadata["was_merged"] is True
+
+
+def test_no_boundary_established_when_no_structured_row_exists():
+    # With no structured evidence anywhere, the geometric guard must not
+    # fire at all -- it has nothing reliable to compare against.
+    source = detection([continuation_line(1, "Some unresolved text", y=100)])
+    build_table_rows(source)
+
+    assert source["row_reconstruction"]["table_end_boundary"] is None

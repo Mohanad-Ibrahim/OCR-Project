@@ -176,7 +176,7 @@ def test_native_pdf_path_does_not_initialize_ocr_and_runs_pipeline_once(monkeypa
     def fail_if_ocr_requested(language, app_settings):
         raise AssertionError("native-text PDF must not initialize OCR")
 
-    def fake_pipeline(settings, ocr=None):
+    def fake_pipeline(settings, ocr=None, debug_sink=None):
         calls["pipeline"] += 1
         assert ocr is None
         return internal_result(document_type="pdf", input_type="pdf")

@@ -97,6 +97,7 @@ def _test_meta(
     raw_value: str | None,
     canonical_value: str | None,
     test_code: str | None = None,
+    kbs_test_id: str | None = None,
     match_method: str,
     match_score: float,
     matched_alias: str | None,
@@ -107,11 +108,18 @@ def _test_meta(
     if normalization_status in {"unresolved", "rejected_non_result"}:
         canonical_name = None
 
+    # kbs_test_id is only a meaningful cross-reference alongside a resolved identity;
+    # an unresolved/rejected match must not carry one through even if a fuzzy
+    # candidate happened to have one.
+    if normalization_status in {"unresolved", "rejected_non_result"}:
+        kbs_test_id = None
+
     return {
         "raw_value": raw_value,
         "canonical_value": canonical_value,
         "canonical_name": canonical_name,
         "test_code": test_code,
+        "kbs_test_id": kbs_test_id,
         "match_method": match_method,
         "match_score": round(float(match_score), 4),
         "matched_alias": matched_alias,
@@ -226,6 +234,7 @@ def _registry_match_meta(
         raw_value=raw_value,
         canonical_value=test.canonical_name,
         test_code=test.test_code,
+        kbs_test_id=test.kbs_test_id,
         match_method=match_method,
         match_score=1.0,
         matched_alias=match.alias,
@@ -411,6 +420,7 @@ def normalize_lab_test_name(
     best_name = text
     best_alias = None
     best_test_code = None
+    best_kbs_test_id = None
     best_score = 0.0
 
     for alias_match in registry.indexes.fuzzy_aliases:
@@ -420,6 +430,7 @@ def normalize_lab_test_name(
             best_name = alias_match.test.canonical_name
             best_alias = alias_match.alias
             best_test_code = alias_match.test.test_code
+            best_kbs_test_id = alias_match.test.kbs_test_id
             best_score = score
 
     if best_score >= min_score and _safe_fuzzy_allowed(text, best_score, best_alias, best_name):
@@ -427,6 +438,7 @@ def normalize_lab_test_name(
             raw_value=text,
             canonical_value=best_name,
             test_code=best_test_code,
+            kbs_test_id=best_kbs_test_id,
             match_method="safe_fuzzy",
             match_score=best_score,
             matched_alias=best_alias,

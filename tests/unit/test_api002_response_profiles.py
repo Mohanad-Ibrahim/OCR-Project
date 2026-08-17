@@ -64,6 +64,7 @@ def internal_result(*, page_count=1, status="success", failed_pages=0, with_erro
                     "raw_test_name": "الهيموغلوبين",
                     "canonical_name": "Hemoglobin",
                     "test_code": "CBC_HGB",
+                    "kbs_test_id": "hemoglobin",
                     "result": {"raw": "0", "normalized_text": "0", "parsed": {"kind": "numeric", "value": 0.0}, "warnings": []},
                     "unit": {"raw": None, "normalized": None, "warnings": []},
                     "reference_range": {"raw": "13-17", "normalized_text": "13 - 17", "parsed": {"kind": "interval"}, "warnings": []},
@@ -207,6 +208,22 @@ def test_compact_profile_omits_pages_review_queue_diagnostics_nulls_and_empty_li
     assert data["tests"][0]["page_number"] == 1
 
 
+def test_full_profile_exposes_kbs_test_id_for_downstream_hint_forwarding():
+    # Laravel's OcrResultMapper reads this field to populate ocr_kbs_test_id, which
+    # later becomes the analyte_id_hint forwarded to KBS -- if it were silently
+    # dropped here, that whole contract would have nothing to carry forward.
+    test = project("full")["data"]["tests"][0]
+
+    assert test["test_code"] == "CBC_HGB"
+    assert test["kbs_test_id"] == "hemoglobin"
+
+
+def test_compact_profile_does_not_expose_kbs_test_id():
+    test = project("compact")["data"]["tests"][0]
+
+    assert "kbs_test_id" not in test
+
+
 def test_integration_aliases_and_included_fields():
     test = project("integration")["data"]["tests"][0]
 
@@ -217,6 +234,7 @@ def test_integration_aliases_and_included_fields():
     assert "normal_range" in test
     assert "canonical_name" not in test
     assert "quality" not in test
+    assert test["kbs_test_id"] == "hemoglobin"
 
 
 def test_integration_excludes_diagnostics_and_preserves_arabic_and_values():

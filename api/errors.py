@@ -12,6 +12,7 @@ from api.config import get_api_settings
 
 ERROR_HTTP_STATUS = {
     "invalid_request": 400,
+    "internal_ocr_unauthorized": 401,
     "missing_file": 400,
     "empty_file": 400,
     "unsupported_file_type": 415,

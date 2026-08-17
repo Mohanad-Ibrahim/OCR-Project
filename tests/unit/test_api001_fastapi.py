@@ -285,7 +285,7 @@ def test_workspace_is_cleaned_after_success(tmp_path, monkeypatch):
     def fake_engine(language, settings):
         return object()
 
-    def fake_pipeline(settings, ocr=None):
+    def fake_pipeline(settings, ocr=None, debug_sink=None):
         assert Path(settings.image_path).exists()
         return fake_internal_result(document_type="image", input_type="image", classification="image", pages=[])
 
@@ -305,7 +305,7 @@ def test_workspace_is_cleaned_after_failure(tmp_path, monkeypatch):
     def fake_engine(language, settings):
         return object()
 
-    def fake_pipeline(settings, ocr=None):
+    def fake_pipeline(settings, ocr=None, debug_sink=None):
         raise RuntimeError("boom")
 
     monkeypatch.setattr("api.services.ocr_service.get_ocr_engine", fake_engine)
@@ -327,7 +327,7 @@ def test_filename_traversal_is_neutralized(tmp_path, monkeypatch):
     def fake_engine(language, settings):
         return object()
 
-    def fake_pipeline(settings, ocr=None):
+    def fake_pipeline(settings, ocr=None, debug_sink=None):
         seen["path"] = Path(settings.image_path)
         return fake_internal_result(document_type="image", input_type="image", classification="image", pages=[])
 

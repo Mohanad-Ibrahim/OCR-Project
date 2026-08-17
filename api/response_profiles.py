@@ -40,6 +40,7 @@ ALLOWED_TEST_FIELDS = {
     "original_test_name",
     "canonical_name",
     "test_code",
+    "kbs_test_id",
     "value",
     "unit",
     "reference_range",

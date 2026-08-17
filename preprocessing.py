@@ -12,6 +12,25 @@ def save_image(output_dir: Path, name: str, image):
         raise RuntimeError(f"Cannot save image: {output_path}")
     return output_path
 
+OCR_MAX_SIDE = 4000
+
+
+def resize_to_max_side(image, max_side: int = OCR_MAX_SIDE):
+    """Resize an OCR working image proportionally when either side exceeds Paddle's limit."""
+    height, width = image.shape[:2]
+    largest_side = max(height, width)
+    if largest_side <= max_side:
+        return image
+
+    scale = max_side / float(largest_side)
+    target_width = max(1, int(round(width * scale)))
+    target_height = max(1, int(round(height * scale)))
+    print(
+        f"OCR working image {width}x{height} exceeds {max_side}px; "
+        f"resizing to {target_width}x{target_height}."
+    )
+    return cv2.resize(image, (target_width, target_height), interpolation=cv2.INTER_AREA)
+
 
 def order_points(points):
     """
@@ -264,6 +283,7 @@ def preprocess_document(
             f"Valid options are: {valid_steps}"
         )
 
+    selected_image = resize_to_max_side(selected_image)
     selected_path = save_image(output_dir, output_name, selected_image)
     print(f"Preprocessing finished. Selected OCR image: {selected_path}")
 

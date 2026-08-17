@@ -79,6 +79,8 @@ The API validates file signatures. Mismatched extension/content, empty files, ma
 
 `POST /api/v1/ocr/analyze` no longer exposes a public `language` field. The API sets internal `language=auto`.
 
+The endpoint is also report-category agnostic: it does not accept `test_category` or another report-category field. Integrators retain category selection in their own application data and send only the report file plus the documented optional OCR controls.
+
 Current implementation:
 
 - Native-text PDFs may avoid OCR entirely.
@@ -102,6 +104,9 @@ Current implementation:
 - Default ordered report response.
 - Explicit full/debug response.
 - Git readiness checker.
+- Fine rotational deskew with geometric acceptance rules and an OCR zero-token fallback (`OCR_FINE_DESKEW_*`).
+- Perspective correction (page-quadrilateral, table-quadrilateral, and feature-flagged UVDoc fallback) with trial-OCR candidate safety before a corrected image is kept (`OCR_PERSPECTIVE_*`).
+- Anchor-based row-to-field alignment with adaptive row bands and one-row-shift rejection to prevent misaligned results, units, and reference ranges.
 
 ## 9. Architecture Overview
 
@@ -130,9 +135,12 @@ Upload
 -> image or PDF ingestion
 -> native PDF extraction or raster OCR
 -> preprocessing
+-> perspective correction (optional, feature-flagged)
+-> fine rotational deskew (optional, feature-flagged)
 -> OCR recognition
 -> line reconstruction
 -> table-row reconstruction
+-> anchor-based row-to-field alignment
 -> medical normalization
 -> field validation
 -> confidence and quality scoring
@@ -167,6 +175,9 @@ Upload
 | `runtime_api_test_pack/` | Manual API runtime runner | Yes | Medium |
 | `pipeline.py` | Core OCR orchestration | Avoid casual edits | High |
 | `preprocessing.py` | Image preprocessing transforms | Avoid casual edits | High |
+| `fine_deskew.py` | Fine rotational deskew estimation, correction, artifacts | Avoid casual edits | High |
+| `perspective.py` | Perspective correction (quadrilateral detection, UVDoc fallback), artifacts | Avoid casual edits | High |
+| `layout/anchored_rows.py` | Anchor-based row-to-field alignment and calibration safety | Avoid casual edits | High |
 | `requirements.txt` | Runtime dependencies | Review carefully | Medium |
 | `requirements-dev.txt` | Test dependencies | Review carefully | Low |
 | `.env.example` | Safe environment template | Yes | Low |
@@ -237,7 +248,7 @@ Do not install conflicting CPU/GPU Paddle packages at the same time unless Paddl
 
 ## 15. CPU Installation and Operation
 
-The supported API path currently constructs `AppSettings(device="cpu")` inside `api/services/ocr_service.py`.
+The supported API path reads `OCR_DEVICE` and falls back to `cpu` when the variable is unset.
 
 CPU verification:
 
@@ -258,13 +269,13 @@ Recommended CPU operation:
 
 ## 16. GPU Installation and Operation
 
-Low-level OCR construction supports device selection through `AppSettings.device`. `ocr/paddle_engine.py` passes `device=settings.device` to newer PaddleOCR and falls back to `use_gpu=settings.device.lower().startswith("gpu")` for older constructor signatures.
+Low-level OCR construction supports device selection through `AppSettings.device`. `ocr/paddle_engine.py` prepares the Windows CUDA DLL directory before importing PaddleOCR, normalizes `gpu` to `gpu:0`, and retains compatibility with older PaddleOCR constructor signatures.
 
-Current API limitation:
+API device configuration:
 
-- The supported FastAPI path hardcodes `device="cpu"` in `api/services/ocr_service.py`.
-- There is no current `.env` variable such as `OCR_DEVICE`.
-- README-only changes do not enable GPU for the API.
+- Set `OCR_DEVICE=gpu:0` before starting Uvicorn to use NVIDIA GPU device 0.
+- If `OCR_DEVICE` is unset or empty, the supported FastAPI path falls back to `cpu`.
+- On Windows, CUDA 13 DLLs are resolved from the active environment before Paddle/PaddleOCR is imported.
 
 CLI path:
 
@@ -312,7 +323,7 @@ python -c "import paddle; print(paddle.__version__); print(paddle.is_compiled_wi
 python -c "import paddle; paddle.set_device('gpu:0'); print(paddle.get_device()); x=paddle.to_tensor([1.0]); print(float(x.numpy()[0]))"
 ```
 
-7. To use GPU in the supported API, add a reviewed code/config change that passes `AppSettings(device='gpu:0')` or an equivalent configured value in `api/services/ocr_service.py`.
+7. To use GPU in the supported API, set the process environment before startup: `$env:OCR_DEVICE='gpu:0'`.
 
 8. Restart the API after changing device configuration.
 
@@ -322,7 +333,7 @@ python -c "import paddle; paddle.set_device('gpu:0'); print(paddle.get_device())
 
 11. Keep concurrency low first. GPU out-of-memory failures are more likely with concurrent OCR.
 
-12. To return to CPU, reinstall/use the CPU Paddle build if needed and set project device back to `cpu`.
+12. To return the API to CPU, set `OCR_DEVICE=cpu` (or unset it) and restart Uvicorn.
 
 Do not use a universal GPU install command. Paddle GPU wheels depend on CUDA/driver/Python/Paddle compatibility.
 
@@ -373,6 +384,8 @@ Variables from `.env.example` and API config:
 | --- | --- | --- | --- | --- | --- | --- |
 | `API_HOST` | string | `0.0.0.0` | host/IP | Config default host | Yes | Low |
 | `API_PORT` | int | `8000` | positive port | Config default port | Yes | Low |
+| `OCR_DEVICE` | string | `cpu` | `cpu`, `gpu:0`, ... | PaddleOCR device selection | Yes | High |
+| `INTERNAL_OCR_API_KEY` | string | empty | shared secret or empty | Requires `X-Internal-OCR-Key` on `/api/v1/ocr/*` when set | Yes | Medium |
 | `API_MAX_UPLOAD_BYTES` | int | `20971520` | positive bytes | Upload cap | Yes | Medium |
 | `API_MAX_PDF_PAGES` | int | `25` | positive count | PDF page cap | Yes | Medium |
 | `API_REQUEST_TIMEOUT_SECONDS` | float | `120` | positive seconds | OCR wait timeout | Yes | Medium |
@@ -388,8 +401,21 @@ Variables from `.env.example` and API config:
 | `API_TEMP_ROOT` | path | empty | writable path or empty | Request temp root | Yes | Medium |
 | `API_CORS_ORIGINS` | CSV URLs | localhost origins | explicit http/https URLs | Browser CORS allowlist | Yes | Medium |
 | `SAVE_DEBUG_IMAGES` | bool | `false` | `true`, `false` | Local debug images | Yes | Low |
-
-No current environment variable controls OCR device selection.
+| `OCR_LAYOUT_DEBUG_ENABLED` | bool | `false` | `true`, `false` | Save layout debug artifacts per request | Yes | Low |
+| `OCR_LAYOUT_DEBUG_DIR` | path | `artifacts/ocr_layout_debug` | writable path | Layout debug artifact root | Yes | Low |
+| `OCR_FINE_DESKEW_ENABLED` | bool | `false` | `true`, `false` | Enable fine rotational deskew | Yes | Medium |
+| `OCR_FINE_DESKEW_MIN_ANGLE` | float | `0.30` | degrees | Below this, treated as already straight | Yes | Low |
+| `OCR_FINE_DESKEW_MAX_ANGLE` | float | `15.0` | degrees | Above this, rejected as out of range | Yes | Medium |
+| `OCR_FINE_DESKEW_MIN_LINES` | int | `3` | positive count | Minimum accepted horizontal lines to estimate an angle | Yes | Medium |
+| `OCR_FINE_DESKEW_MIN_ABSOLUTE_IMPROVEMENT` | float | `0.50` | degrees | Minimum absolute residual improvement to accept a correction | Yes | Medium |
+| `OCR_FINE_DESKEW_MIN_RELATIVE_IMPROVEMENT` | float | `0.30` | ratio | Minimum relative residual improvement to accept a correction | Yes | Medium |
+| `OCR_FINE_DESKEW_TARGET_RESIDUAL` | float | `0.75` | degrees | Residual angle considered acceptable on its own | Yes | Medium |
+| `OCR_FINE_DESKEW_SAVE_IMAGES` | bool | `false` | `true`, `false` | Save fine-deskew debug artifacts per request | Yes | Low |
+| `OCR_FINE_DESKEW_OUTPUT_DIR` | path | `artifacts/ocr_fine_deskew` | writable path | Fine-deskew artifact root | Yes | Low |
+| `OCR_PERSPECTIVE_ENABLED` | bool | `false` | `true`, `false` | Enable perspective correction | Yes | Medium |
+| `OCR_PERSPECTIVE_USE_UVDOC` | bool | `false` | `true`, `false` | Allow the UVDoc fallback when no reliable quadrilateral is found | Yes | Medium |
+| `OCR_PERSPECTIVE_SAVE_IMAGES` | bool | `false` | `true`, `false` | Save perspective-correction debug artifacts per request | Yes | Low |
+| `OCR_PERSPECTIVE_OUTPUT_DIR` | path | `artifacts/ocr_perspective` | writable path | Perspective-correction artifact root | Yes | Low |
 
 ## 21. Running the API
 
@@ -932,3 +958,22 @@ This service extracts structured laboratory data and provides confidence, qualit
 - [Integration Checklist](docs/INTEGRATION_CHECKLIST.md)
 - [API-003 Security and Limits](docs/API_003_SECURITY_AND_LIMITS.md)
 - [OpenAPI Artifact](artifacts/openapi.json)
+## Laravel Internal Integration Security
+
+The OCR extraction endpoint supports an optional shared internal key. Set `INTERNAL_OCR_API_KEY` in the FastAPI process and set the same value as `OCR_SERVICE_API_KEY` in Laravel. When configured, `POST /api/v1/ocr/analyze` requires:
+
+```http
+X-Internal-OCR-Key: <secret>
+```
+
+The comparison is constant-time. The key is never returned by `/health`, `/api/v1/info`, logs, or error responses. Leaving the variable empty keeps this check disabled for local development. Production must use a private service network and a strong secret; do not expose this OCR service publicly without protection.
+
+LabLearn local integration runs FastAPI separately on port `9001`:
+
+```powershell
+$env:OCR_DEVICE='gpu:0'
+$env:INTERNAL_OCR_API_KEY=''
+C:\Users\M3aZ\.conda\envs\ocr311\python.exe -m uvicorn api.app:app --host 127.0.0.1 --port 9001
+```
+
+The liveness response includes only safe service metadata: status, service name, API version, and configured CPU/GPU device.

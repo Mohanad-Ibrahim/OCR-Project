@@ -150,3 +150,41 @@ model_cache/
 # Jupyter
 .ipynb_checkpoints/
 *.ipynb
+
+# Manually added / uploaded test report samples and temporary evaluation
+# datasets (images, PDFs, and their ground-truth/annotation JSON)
+medical_lab_dataset/
+manual_dataset/
+ground_truth*.json
+!tests/fixtures/ground_truth*.json
+*.tiff
+*.tif
+*.pdf
+!docs/**/*.pdf
+
+# Generated OCR debug/review artifacts and request-specific output dirs
+artifacts/ocr_layout_debug*/
+artifacts/ocr_fine_deskew*/
+artifacts/ocr_perspective*/
+debug_share/
+*_debug/
+*_review/
+
+# Manual evaluation exports (comparison reports, ab tables, summaries)
+eval_output*.txt
+eval_results*.json
+ab_comparison*.txt
+*_comparison.txt
+*_comparison.json
+
+# Temporary archives created to transfer/review OCR artifacts
+*.zip
+
+# Generated PDF test-pack inputs (regenerated on demand by the pack scripts)
+runtime_pdf_test_pack/generated_inputs/
+runtime_pdf_test_pack/generated_outputs/
+runtime_api_test_pack/generated_results/
+runtime_api_test_pack/generated_outputs/
+
+# Stray pytest tmp-path debris occasionally created at the repo root
+pytest-cache-files-*/

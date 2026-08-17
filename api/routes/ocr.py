@@ -5,7 +5,7 @@ import asyncio
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 
 from api.config import API_DISCLAIMER, APISettings
-from api.dependencies import get_settings
+from api.dependencies import get_settings, require_internal_ocr_key
 from api.errors import APIError
 from api.report_mapper import map_pipeline_result_to_report, report_success_envelope
 from api.response_mapper import apply_response_profile, map_pipeline_result_to_public
@@ -15,7 +15,7 @@ from api.schemas import ErrorEnvelope, SuccessEnvelope
 from api.services.ocr_service import analyze_upload
 
 
-router = APIRouter(prefix="/api/v1/ocr", tags=["OCR"])
+router = APIRouter(prefix="/api/v1/ocr", tags=["OCR"], dependencies=[Depends(require_internal_ocr_key)])
 
 
 SUCCESS_EXAMPLE = {
@@ -192,7 +192,7 @@ UNKNOWN_PROFILE_EXAMPLE = {
     summary="Analyze an uploaded laboratory report image or PDF",
     description=(
         "Accepts multipart image or PDF uploads and invokes the existing OCR pipeline with automatic Arabic/English handling. "
-        "Callers no longer select language. The API uses cached lazy OCR model providers when OCR is required; native-text PDFs may avoid OCR model initialization. "
+        "Callers no longer select language. The endpoint is report-category agnostic and does not accept a report-category field; callers retain that classification. The API uses cached lazy OCR model providers when OCR is required; native-text PDFs may avoid OCR model initialization. "
         "Supports English, Arabic, and mixed Arabic/English laboratory reports, native-text PDFs, scanned PDFs, and multi-page PDF provenance. "
         "The default response is an ordered minimal report object. Each test contains name, original_name, value, value_raw, unit, reference_range, flag, needs_review, and review_reasons. "
         "The response_profile field selects a built-in public projection: report, full, compact, or integration. "

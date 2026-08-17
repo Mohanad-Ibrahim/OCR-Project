@@ -17,7 +17,7 @@ service_router = APIRouter(prefix="/api/v1", tags=["Service"])
 
 @router.get("/health", summary="Liveness check")
 def health(settings: APISettings = Depends(get_settings)):
-    return {"status": "ok", "service": "medical-laboratory-ocr-api", "version": settings.version}
+    return {"status": "ok", "service": "medical-laboratory-ocr-api", "version": settings.version, "device": settings.ocr_device}
 
 
 @service_router.get("/health/ready", summary="Readiness check")

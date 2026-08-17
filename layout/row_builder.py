@@ -26,7 +26,11 @@ from utils.geometry import merge_boxes
 
 STRUCTURED_CELL_FIELDS = {"result_value", "reference_range", "unit", "flag"}
 
-def assign_token_to_column(token: OCRToken, columns: dict[str, Any]) -> str | None:
+def assign_token_to_column(
+    token: OCRToken,
+    columns: dict[str, Any],
+    ambiguous_gaps: list[dict[str, Any]] | None = None,
+) -> str | None:
     if not columns:
         return None
 
@@ -43,6 +47,18 @@ def assign_token_to_column(token: OCRToken, columns: dict[str, Any]) -> str | No
         else:
             if x_min <= token.cx < x_max:
                 return column_key
+
+    if ambiguous_gaps:
+        for gap in ambiguous_gaps:
+            gap_min = gap.get("x_min")
+            gap_max = gap.get("x_max")
+            if gap_min is not None and gap_max is not None and gap_min <= token.cx < gap_max:
+                # Token falls in a region a missing interior column would
+                # have owned. Leave it genuinely unassigned rather than
+                # forcing it into whichever real column happens to be
+                # nearest — that silent absorption is the exact bug this
+                # gap tracking exists to prevent.
+                return None
 
     nearest_key = None
     nearest_distance = None
@@ -78,8 +94,13 @@ def is_noise_or_footer_line(text: str) -> bool:
     return False
 
 
-def build_row_from_line(row_id: int, line: OCRLine, columns: dict[str, Any]) -> RawTableRow:
-    candidate = build_line_candidate(line=line, columns=columns)
+def build_row_from_line(
+    row_id: int,
+    line: OCRLine,
+    columns: dict[str, Any],
+    ambiguous_gaps: list[dict[str, Any]] | None = None,
+) -> RawTableRow:
+    candidate = build_line_candidate(line=line, columns=columns, ambiguous_gaps=ambiguous_gaps)
     return candidate_to_row(
         row_id=row_id,
         candidate=candidate,
@@ -110,7 +131,11 @@ def is_valid_table_row(row: RawTableRow) -> bool:
     return False
 
 
-def build_line_candidate(line: OCRLine, columns: dict[str, Any]) -> TableLineCandidate:
+def build_line_candidate(
+    line: OCRLine,
+    columns: dict[str, Any],
+    ambiguous_gaps: list[dict[str, Any]] | None = None,
+) -> TableLineCandidate:
     cells: dict[str, list[str]] = {column_key: [] for column_key in columns.keys()}
     cell_tokens: dict[str, list[dict[str, Any]]] = {column_key: [] for column_key in columns.keys()}
     source_token_indices: list[int] = []
@@ -118,7 +143,7 @@ def build_line_candidate(line: OCRLine, columns: dict[str, Any]) -> TableLineCan
     ordered_line_tokens = order_indexed_tokens_for_line(list(enumerate(line.tokens)), line_direction)
 
     for token_index, token in ordered_line_tokens:
-        column_key = assign_token_to_column(token, columns)
+        column_key = assign_token_to_column(token, columns, ambiguous_gaps)
 
         if column_key is None:
             continue
@@ -166,6 +191,16 @@ def build_line_candidate(line: OCRLine, columns: dict[str, Any]) -> TableLineCan
     )
     candidate_kind = classify_candidate_kind(final_cells, row_role)
 
+    # A value assigned through a geometrically inferred column (no OCR-matched
+    # header word backing it — see header_detector.resolve_missing_interior_columns)
+    # must be flagged for review, same as any other alignment concern. This
+    # reuses the existing alignment_warnings -> review_reasons passthrough in
+    # postprocessing/field_validation.py rather than adding new validation logic.
+    inferred_fields = [
+        key for key, value in final_cells.items() if value and (columns.get(key) or {}).get("inferred")
+    ]
+    alignment_warnings = ["inferred_column_assignment"] if inferred_fields else []
+
     return TableLineCandidate(
         line_index=line.line_id,
         page_index=getattr(line, "page_index", None),
@@ -191,6 +226,8 @@ def build_line_candidate(line: OCRLine, columns: dict[str, Any]) -> TableLineCan
             "was_consumed_as_continuation": False,
             "continuation_status": None,
             "text_direction": direction_meta,
+            "alignment_warnings": alignment_warnings,
+            "inferred_column_fields": inferred_fields,
         },
     )
 
@@ -282,6 +319,55 @@ def has_structured_fields(candidate: TableLineCandidate) -> bool:
     )
 
 
+def _looks_numeric(value: str | None) -> bool:
+    return bool(value) and bool(re.search(r"\d", str(value)))
+
+
+def has_strong_structured_evidence(candidate: TableLineCandidate) -> bool:
+    """A stricter bar than has_structured_fields(): a numeric-looking result
+    value, or at least two of the four structured fields populated together.
+    Used only to locate the table's real end boundary, so one stray footer
+    word that happens to land inside a single column's x-range can never by
+    itself push the boundary down and make the footer look like it belongs.
+    """
+    if _looks_numeric(candidate.result_value_raw):
+        return True
+    populated = sum(
+        bool(str(value or "").strip())
+        for value in [
+            candidate.result_value_raw,
+            candidate.reference_range_raw,
+            candidate.unit_raw,
+            candidate.flag_raw,
+        ]
+    )
+    return populated >= 2
+
+
+def find_table_end_boundary(candidates: list[TableLineCandidate]) -> float | None:
+    """Geometry + structured-row evidence only -- never phrase matching.
+
+    Returns an effective Y boundary just below the last candidate with
+    strong structured evidence of being genuine table data -- its y_bottom
+    plus the same vertical-gap allowance is_vertically_close() already uses
+    for a wrapped test-name continuation (so a real multi-line test name
+    that legitimately wraps onto the next physical line is never treated as
+    "outside the table"). Used to stop a trailing footer/disclaimer/
+    signature line -- one that sits further below than any real continuation
+    ever would -- from being merged onto the last real row; see
+    classify_continuation_candidate(). Identical for image and PDF input:
+    both funnel through this same build_table_rows()/
+    merge_continuation_candidates() path regardless of source format.
+    """
+    structured = [candidate for candidate in candidates if has_strong_structured_evidence(candidate)]
+    if not structured:
+        return None
+    last = max(structured, key=lambda candidate: float(candidate.y_bottom))
+    height = max(1.0, float(last.y_bottom) - float(last.y_top))
+    margin = max(24.0, height * 1.5)
+    return float(last.y_bottom) + margin
+
+
 def normalize_merged_name(parts: list[str | None]) -> str:
     text = " ".join(str(part or "").strip() for part in parts if str(part or "").strip())
     text = re.sub(r"\s+", " ", text).strip()
@@ -336,6 +422,7 @@ def is_same_page_and_table(previous: RawTableRow, candidate: TableLineCandidate)
 def classify_continuation_candidate(
     previous_row: RawTableRow | None,
     candidate: TableLineCandidate,
+    table_end_boundary: float | None = None,
 ) -> tuple[bool, str]:
     if previous_row is None:
         return False, "no_previous_data_row"
@@ -359,6 +446,14 @@ def classify_continuation_candidate(
         return False, "comment_or_narrative"
     if is_known_complete_test_name(candidate.test_name_raw):
         return False, "candidate_is_known_complete_test"
+    # Geometry-only guard, placed last so any already-understood reason
+    # (known heading, comment, wrong page/table, vertical gap, etc.) is
+    # still reported as itself rather than being masked by this generic
+    # check. Catches trailing footer/disclaimer text that is not in any
+    # known phrase list and would otherwise be close enough vertically to
+    # get glued onto the last real row's test name as a "continuation".
+    if table_end_boundary is not None and float(candidate.y_top) > table_end_boundary:
+        return False, "outside_table_region"
     return True, "test_name_continuation_below"
 
 
@@ -441,20 +536,48 @@ def merge_continuation_candidates(candidates: list[TableLineCandidate]) -> tuple
     consumed_line_indices = set()
     multi_row_summary = apply_multi_row_token_safety(candidates)
     row_alignment_summary = apply_anchored_row_reconstruction(candidates)
+    table_end_boundary = find_table_end_boundary(candidates)
 
     for candidate in candidates:
         candidate.candidate_kind = classify_candidate_kind(candidate.cells, candidate.row_role)
 
     for candidate in candidates:
         previous_row = rows[-1] if rows else None
-        should_merge, reason = classify_continuation_candidate(previous_row, candidate)
+        should_merge, reason = classify_continuation_candidate(previous_row, candidate, table_end_boundary)
 
         if should_merge and previous_row is not None:
             rows[-1] = merge_test_name_continuation(previous_row, candidate, reason)
             consumed_line_indices.add(candidate.line_index)
             continue
 
-        if candidate.candidate_kind == "name_only_continuation_candidate" or reason == "blocked_structural_heading_compact_match":
+        # A wide trailing sentence (a footer/disclaimer spanning the full
+        # page width) can accidentally spill one stray word into a column's
+        # x-range and look like a "complete_data_row" rather than a
+        # name-only continuation -- classify_continuation_candidate() above
+        # never even sees it, since that path is reserved for candidates
+        # with a populated test_name and no other fields. Catch that case
+        # here, geometrically, before it can become a row of its own: only
+        # candidates that themselves carry strong structured evidence (a
+        # real trailing data row) survive past the established table end.
+        if (
+            table_end_boundary is not None
+            and float(candidate.y_top) > table_end_boundary
+            and not has_strong_structured_evidence(candidate)
+        ):
+            rejected_continuations.append(
+                {
+                    "line_index": candidate.line_index,
+                    "raw_text": candidate.raw_text,
+                    "reason": "outside_table_region",
+                }
+            )
+            continue
+
+        if (
+            candidate.candidate_kind == "name_only_continuation_candidate"
+            or reason == "blocked_structural_heading_compact_match"
+            or reason == "outside_table_region"
+        ):
             rejected_continuations.append(
                 {
                     "line_index": candidate.line_index,
@@ -486,6 +609,7 @@ def merge_continuation_candidates(candidates: list[TableLineCandidate]) -> tuple
         "consumed_continuation_line_indices": sorted(consumed_line_indices),
         "rejected_continuation_candidates": rejected_continuations,
         "ambiguous_continuation_candidates": ambiguous_continuations,
+        "table_end_boundary": table_end_boundary,
         "merge_details": [
             row.merge_metadata
             for row in rows
@@ -503,6 +627,7 @@ def build_table_rows(detection_result: dict[str, Any]) -> list[RawTableRow]:
 
     columns = detection_result["columns"]
     lines: list[OCRLine] = detection_result["lines"]
+    ambiguous_gaps = detection_result.get("ambiguous_gaps") or []
 
     header_line_id = detection_result["header_line"]["line_id"]
     header_cy = detection_result["header_line"]["cy"]
@@ -516,7 +641,7 @@ def build_table_rows(detection_result: dict[str, Any]) -> list[RawTableRow]:
         if line.cy <= header_cy:
             continue
 
-        candidates.append(build_line_candidate(line=line, columns=columns))
+        candidates.append(build_line_candidate(line=line, columns=columns, ambiguous_gaps=ambiguous_gaps))
 
     rows, reconstruction_summary = merge_continuation_candidates(candidates)
     detection_result["row_reconstruction"] = reconstruction_summary

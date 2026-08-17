@@ -1,25 +1,28 @@
 from config.settings import AppSettings
 from core.models import OCRToken
+from runtime_setup import configure_paddle_runtime
 # from modelscope.preprocessors.ofa.ocr_recognition import ocr_resize
 from utils.geometry import box_center
 
 
 def create_paddle_engine(settings: AppSettings):
+    device = configure_paddle_runtime(settings.device)
     from paddleocr import PaddleOCR
 
     try:
         return PaddleOCR(
             lang=settings.paddle_lang,
-            device=settings.device,
+            device=device,
             use_doc_orientation_classify=False,
             use_doc_unwarping=False,
             use_textline_orientation=False,
+            enable_mkldnn=False,
         )
     except TypeError:
         return PaddleOCR(
             lang=settings.paddle_lang,
             use_angle_cls=False,
-            use_gpu=settings.device.lower().startswith("gpu"),
+            use_gpu=device.startswith("gpu"),
         )
 
 
@@ -111,22 +114,28 @@ def extract_tokens_from_paddle_legacy_output(raw_output) -> list[OCRToken]:
     return tokens
 
 
-def run_paddle_ocr(image_path: str, settings: AppSettings ,ocr=None) -> list[OCRToken]:
-    ocr1 = ocr
+def run_paddle_ocr(image_path: str, settings: AppSettings, ocr=None) -> list[OCRToken]:
+    if ocr is None:
+        raise RuntimeError("PaddleOCR engine was not initialized.")
+
+    predict = getattr(ocr, "predict", None)
+    if callable(predict):
+        try:
+            raw_output = predict(image_path)
+            return extract_tokens_from_paddle_predict_output(raw_output)
+        except Exception as exc:
+            raise RuntimeError(
+                f"PaddleOCR predict failed ({type(exc).__name__}): {exc}"
+            ) from exc
+
+    legacy_ocr = getattr(ocr, "ocr", None)
+    if not callable(legacy_ocr):
+        raise RuntimeError("PaddleOCR engine exposes neither predict() nor ocr().")
 
     try:
-        raw_output = ocr1.predict(image_path)
-        tokens = extract_tokens_from_paddle_predict_output(raw_output)
-        for token in tokens:
-            print(token)
-
-        if tokens:
-            return tokens
-    except Exception:
-        pass
-
-    try:
-        raw_output = ocr1.ocr(image_path, cls=False)
+        raw_output = legacy_ocr(image_path, cls=False)
         return extract_tokens_from_paddle_legacy_output(raw_output)
-    except Exception as e:
-        raise RuntimeError(f"PaddleOCR failed: {e}") from e
+    except Exception as exc:
+        raise RuntimeError(
+            f"PaddleOCR legacy OCR failed ({type(exc).__name__}): {exc}"
+        ) from exc

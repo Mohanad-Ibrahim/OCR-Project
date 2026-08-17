@@ -1,15 +1,9 @@
-import json
-from pathlib import Path
-
 import pytest
 
 from core.models import RawTableRow
 from postprocessing.normalizers import normalize_lab_test_name
 from postprocessing.row_postprocessor import postprocess_row, postprocess_rows
 from postprocessing.row_roles import classify_row_role
-
-
-BASELINE = Path("manual_baseline_output") / "20260719_003800_3b7c7e52"
 
 
 @pytest.mark.parametrize(
@@ -141,66 +135,3 @@ def test_postprocess_filters_non_result_rows_but_preserves_metadata():
     assert metadata[0]["rejected"] is True
     assert metadata[0]["corrections"]["test_name"]["normalization_status"] == "rejected_non_result"
     assert metadata[1]["rejected"] is False
-
-
-def load_baseline_document(document_id):
-    path = BASELINE / document_id / "extracted_result.json"
-    if not path.exists():
-        pytest.skip(f"OCR-002 baseline output not available: {path}")
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def rows_from_baseline(document_id):
-    data = load_baseline_document(document_id)
-    metadata_by_row_id = {item["row_id"]: item for item in data.get("postprocessing", [])}
-    rows = []
-    for row in data["rows"]:
-        meta = metadata_by_row_id[row["row_id"]]
-        rows.append(
-            make_row(
-                row["row_id"],
-                dict(meta["original_cells"]),
-                raw_text=row["raw_text"],
-                confidence=row.get("avg_confidence"),
-            )
-        )
-    return rows
-
-
-def test_regression_renal_albumin_and_inorganic_phosphorus_from_baseline():
-    processed, _ = postprocess_rows(rows_from_baseline("renal_01"))
-    by_raw = {row.cells["test_name"]: row for row in processed}
-    normalized_by_raw = {
-        row.raw_text.split(" ")[0]: row.cells["test_name"]
-        for row in processed
-    }
-
-    assert normalized_by_raw["ALBUMIN"] == "Albumin"
-    assert by_raw["Inorganic Phosphorus"].cells["test_name"] == "Inorganic Phosphorus"
-
-
-def test_regression_cbc01_mchc_and_morphological_noise_from_baseline():
-    processed, metadata = postprocess_rows(rows_from_baseline("cbc_01"))
-    names = [row.cells["test_name"] for row in processed]
-
-    assert "Mean Corpuscular Hemoglobin Concentration" in names
-    assert "Islet Cell Antibodies" not in names
-    assert any(item["rejected"] and item["original_cells"].get("test_name") == "MORPHOLOGICAL EVALUATION" for item in metadata)
-
-
-def test_regression_cbc02_haemotocrit_absolute_counts_and_comments_from_baseline():
-    processed, metadata = postprocess_rows(rows_from_baseline("cbc_02"))
-    names = [row.cells["test_name"] for row in processed]
-
-    assert "Hematocrit" in names
-    assert "Serum Creatinine" not in names
-    for expected in [
-        "Absolute Neutrophil Count",
-        "Absolute Lymphocyte Count",
-        "Absolute Monocyte Count",
-        "Absolute Eosinophil Count",
-        "Absolute Basophil Count",
-    ]:
-        assert expected in names
-    assert "Comments" not in names
-    assert any(item["rejected"] and item["original_cells"].get("test_name") == "Comments" for item in metadata)

@@ -290,8 +290,26 @@
     },
     "/api/v1/ocr/analyze": {
       "post": {
-        "description": "Accepts multipart image or PDF uploads and invokes the existing OCR pipeline with automatic Arabic/English handling. Callers no longer select language. The API uses cached lazy OCR model providers when OCR is required; native-text PDFs may avoid OCR model initialization. Supports English, Arabic, and mixed Arabic/English laboratory reports, native-text PDFs, scanned PDFs, and multi-page PDF provenance. The default response is an ordered minimal report object. Each test contains name, original_name, value, value_raw, unit, reference_range, flag, needs_review, and review_reasons. The response_profile field selects a built-in public projection: report, full, compact, or integration. Report is the default. Integration uses the ordered report contract. Full explicitly returns the detailed debug response. Diagnostics are returned only with the full profile when include_diagnostics is true. Uploads are size-bounded, filenames and small form fields are length-bounded, images are pixel-bounded, PDF page count/render dimensions/total rendered pixels are bounded, and OCR processing is guarded by a configurable timeout and concurrency limit. Native-text PDFs can be processed without initializing PaddleOCR; image, scanned PDF, and OCR-required mixed PDF paths require the OCR dependency. Source confidence is null for native PDF text. Success status does not guarantee every extracted field is accepted; callers must inspect report.needs_review and each test's review_reasons. This service extracts structured laboratory data and does not provide medical diagnosis or treatment advice.",
+        "description": "Accepts multipart image or PDF uploads and invokes the existing OCR pipeline with automatic Arabic/English handling. Callers no longer select language. The endpoint is report-category agnostic and does not accept a report-category field; callers retain that classification. The API uses cached lazy OCR model providers when OCR is required; native-text PDFs may avoid OCR model initialization. Supports English, Arabic, and mixed Arabic/English laboratory reports, native-text PDFs, scanned PDFs, and multi-page PDF provenance. The default response is an ordered minimal report object. Each test contains name, original_name, value, value_raw, unit, reference_range, flag, needs_review, and review_reasons. The response_profile field selects a built-in public projection: report, full, compact, or integration. Report is the default. Integration uses the ordered report contract. Full explicitly returns the detailed debug response. Diagnostics are returned only with the full profile when include_diagnostics is true. Uploads are size-bounded, filenames and small form fields are length-bounded, images are pixel-bounded, PDF page count/render dimensions/total rendered pixels are bounded, and OCR processing is guarded by a configurable timeout and concurrency limit. Native-text PDFs can be processed without initializing PaddleOCR; image, scanned PDF, and OCR-required mixed PDF paths require the OCR dependency. Source confidence is null for native PDF text. Success status does not guarantee every extracted field is accepted; callers must inspect report.needs_review and each test's review_reasons. This service extracts structured laboratory data and does not provide medical diagnosis or treatment advice.",
         "operationId": "analyze_api_v1_ocr_analyze_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Internal-OCR-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Ocr-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "multipart/form-data": {

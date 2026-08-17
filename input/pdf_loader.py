@@ -9,6 +9,7 @@ import pymupdf
 
 from config.settings import AppSettings
 from core.models import OCRToken
+from io_utils.image_io import read_image
 from ocr.paddle_engine import run_paddle_ocr
 from preprocessing import preprocess_document
 from utils.geometry import box_center
@@ -287,7 +288,7 @@ def render_and_ocr_page(
     output_dir: Path,
     page_classification: str,
     limits: PdfLimits,
-) -> tuple[list[OCRToken], dict[str, Any]]:
+) -> tuple[list[OCRToken], dict[str, Any], Any]:
     page_dir = output_dir / f"page_{page_number:04d}"
     image_path = render_pdf_page_to_image(page, page_dir, page_number, dpi=limits.render_dpi, limits=limits)
     ocr_image_path = image_path
@@ -300,8 +301,14 @@ def render_and_ocr_page(
             return_step=settings.preprocessing_step,
             save_debug_images=getattr(settings, "save_debug_images", False),
         )
+    ocr_image = None
     try:
         tokens = run_paddle_ocr(str(ocr_image_path), settings, ocr=ocr)
+        # Read the exact raster the OCR ran against -- the same coordinate
+        # space its token bboxes are already in -- so debug drawing never
+        # needs to re-derive or guess which file backed a given page's
+        # tokens. Read before cleanup below may delete the file on disk.
+        ocr_image = read_image(str(ocr_image_path))
     finally:
         if not getattr(settings, "save_debug_images", False):
             for path in {Path(image_path), Path(ocr_image_path)}:
@@ -332,10 +339,11 @@ def render_and_ocr_page(
     diagnostics = {
         "rendered_image": image_path.name if save_debug else None,
         "ocr_image": Path(ocr_image_path).name if save_debug else None,
+        "ocr_image_path": str(ocr_image_path),
         "render_dpi": limits.render_dpi,
         "preprocessing_dir": preprocessing_dir.name if preprocessing_dir and save_debug else None,
     }
-    return tokens, diagnostics
+    return tokens, diagnostics, ocr_image
 
 
 def load_pdf_pages_as_tokens(
@@ -362,7 +370,7 @@ def load_pdf_pages_as_tokens(
             elif page_class["classification"] == "empty":
                 page_tokens = []
             else:
-                page_tokens, _ = render_and_ocr_page(
+                page_tokens, _, _ = render_and_ocr_page(
                     page=page,
                     page_number=page_number,
                     settings=settings,
